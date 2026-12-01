@@ -294,6 +294,29 @@ function loadTestimonials() {
     });
 }
 
+function setupVisibleVideoPlayback() {
+  const video = document.querySelector(".testVideo");
+  if (!video) return;
+  video.autoplay = false;
+  let visible = !("IntersectionObserver" in window);
+  const sync = () => {
+    if (visible && !document.hidden) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  };
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      visible = entries[0].isIntersecting;
+      sync();
+    });
+    observer.observe(video);
+  }
+  document.addEventListener("visibilitychange", sync);
+  sync();
+}
+
 function setupHeroTransition() {
   const video = document.querySelector(".heroVideo");
   const img = document.querySelector(".heroImg");
@@ -305,6 +328,7 @@ function setupHeroTransition() {
   setTimeout(() => {
     video.classList.add("hide");
     img.classList.add("show");
+    setTimeout(() => video.pause(), 1300);
   }, 3000);
 }
 
@@ -369,7 +393,9 @@ function generateSessionId() {
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('service-worker.js')
+      const manifest = document.querySelector('link[rel="manifest"]');
+      const base = new URL('./', manifest?.href || document.baseURI);
+      navigator.serviceWorker.register(new URL('service-worker.js', base).href, { scope: base.pathname })
         .then(registration => {
           setInterval(() => {
             registration.update();
@@ -452,13 +478,12 @@ function setupPromoPopup() {
 
 // ================= INIT =================
 async function init() {
-  try {
-    await sendAnalytics();
-  } catch (err) {}
-  
-  setupHeroTransition();
-  loadTestimonials();
   registerServiceWorker();
+  sendAnalytics().catch(() => {});
+
+  setupHeroTransition();
+  setupVisibleVideoPlayback();
+  loadTestimonials();
   setupCTAButton();
   setupPromoPopup();
   

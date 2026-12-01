@@ -3,7 +3,7 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    transition: all 0.25s ease;
+    transition: 0.25s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 :root {
@@ -1113,7 +1113,7 @@ body.app-ready .booking-panel {
     backdrop-filter: blur(6px);
     border: 1px solid rgba(246, 200, 76, 0.35);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     line-height: 1;  
     flex-shrink: 0;
     z-index: 8;
@@ -1502,7 +1502,7 @@ body.app-ready .booking-panel {
     border-radius: var(--radius-lg);
     padding: 0.75rem 0.25rem;
     cursor: pointer;
-    transition: all var(--transition-base);
+    transition: var(--transition-base); transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1662,7 +1662,7 @@ body.app-ready .booking-panel {
     color: black;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .slot-popup-content button:hover {
@@ -1760,48 +1760,6 @@ body.app-ready .booking-panel {
 
 .form-input:hover {
     border-color: var(--primary);
-}
-
-/* ===== CAPTCHA ===== */
-.captcha-container {
-    background: var(--bg-input);
-    border-radius: var(--radius-lg);
-    padding: 1rem;
-    margin: 1rem 0;
-    border: 1px solid var(--border-gold);
-}
-
-.captcha-display {
-    background: var(--bg-dark);
-    padding: 1rem;
-    border-radius: var(--radius-lg);
-    font-family: monospace;
-    font-size: 1.5rem;
-    letter-spacing: 0.5rem;
-    text-align: center;
-    color: var(--primary);
-    border: 2px dashed var(--border-gold);
-    flex: 1;
-}
-
-.refresh-btn {
-    background: var(--primary-soft);
-    border: 1px solid var(--primary);
-    border-radius: var(--radius-lg);
-    padding: 0.875rem;
-    color: var(--primary);
-    cursor: pointer;
-    transition: var(--transition-base);
-}
-
-.refresh-btn:hover {
-    background: var(--primary);
-    color: var(--bg-dark);
-    transform: rotate(180deg);
-}
-
-.refresh-btn:active {
-    transform: scale(0.95);
 }
 
 /* ===== NEXT BUTTON ===== */
@@ -2001,6 +1959,8 @@ body.app-ready .booking-panel {
     text-align: center;
     max-width: 400px;
     width: 90%;
+    max-height: min(92vh, 760px);
+    overflow-y: auto;
     border: 2px solid transparent;
     border-image: linear-gradient(135deg, var(--primary), var(--primary-light));
     border-image-slice: 1;
@@ -2030,7 +1990,7 @@ body.app-ready .booking-panel {
     color: black;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     min-width: 140px;
 }
 
@@ -2299,6 +2259,40 @@ body.app-ready .booking-panel {
     }
 }
 
+.booking-notification-prompt {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 2px;
+    padding: 11px;
+    color: #f4edda;
+    text-align: left;
+    border: 1px solid rgba(246, 200, 76, .34);
+    border-radius: 13px;
+    background: linear-gradient(135deg, rgba(246,200,76,.13), rgba(20,20,20,.92));
+}
+.booking-notification-prompt[hidden] { display: none; }
+.booking-notification-icon { display: grid; place-items: center; width: 38px; height: 38px; color: #211903; border-radius: 11px; background: linear-gradient(145deg,#ffe486,#e9b42b); }
+.booking-notification-copy { min-width: 0; }
+.booking-notification-copy strong, .booking-notification-copy small { display: block; }
+.booking-notification-copy strong { font-size: 12px; line-height: 1.25; }
+.booking-notification-copy small { margin-top: 3px; color: #aaa28f; font-size: 9px; line-height: 1.4; }
+.booking-notification-prompt > button { min-height: 34px; padding: 8px 10px; color: #171208; border: 0; border-radius: 9px; background: #f6c84c; font-size: 9px; font-weight: 850; cursor: pointer; white-space: nowrap; }
+.booking-notification-prompt > button:disabled { opacity: .65; cursor: wait; }
+.booking-notification-prompt.is-on { border-color: rgba(93,213,126,.35); background: rgba(47,126,68,.13); }
+.booking-notification-prompt.is-on .booking-notification-icon { color: #102417; background: #83e49d; }
+.booking-notification-prompt.is-blocked { border-color: rgba(235,126,118,.3); background: rgba(137,49,43,.12); }
+.booking-notification-prompt.is-blocked .booking-notification-icon { color: #3b1715; background: #ee918b; }
+
+@media (max-width: 430px) {
+    .success-popup { padding: 1.25rem; }
+    .success-popup .popup-btn { flex: 1; min-width: 0; padding-inline: 12px; }
+    .booking-notification-prompt { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; }
+    .booking-notification-icon { width: 34px; height: 34px; }
+    .booking-notification-prompt > button { grid-column: 1 / -1; width: 100%; }
+}
+
 /* Move to three columns immediately after standard narrow-phone widths. */
 @media (min-width: 430px) and (max-width: 768px) {
     .services-grid {
@@ -2385,7 +2379,7 @@ body.app-ready .booking-panel {
     border-radius: var(--radius-lg);
     padding: 0.5rem 0.25rem;
     cursor: pointer;
-    transition: all var(--transition-base);
+    transition: var(--transition-base); transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2549,6 +2543,9 @@ body.app-ready .booking-panel {
     box-shadow: var(--shadow-lg), var(--shadow-glow);
     animation: scaleIn 0.3s ease;
     overflow: hidden;
+    max-height: min(92dvh, 820px);
+    display: flex;
+    flex-direction: column;
 }
 
 .confirm-header {
@@ -2568,6 +2565,8 @@ body.app-ready .booking-panel {
 
 .confirm-body {
     padding: 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .confirm-detail-row {
@@ -2603,6 +2602,61 @@ body.app-ready .booking-panel {
 .confirm-highlight {
     color: var(--primary);
     font-weight: 700;
+}
+
+.confirm-saving-row .confirm-value {
+    color: #8cffb0;
+}
+
+.confirm-fee-row .confirm-value { color: #ffe17d; }
+
+.confirm-membership-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0 0 0.35rem;
+    padding: 0.8rem;
+    border: 1px solid rgba(246, 200, 76, 0.34);
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(246,200,76,.12), rgba(255,255,255,.025));
+    cursor: pointer;
+}
+.confirm-membership-choice.is-selected { border-color: #f6c84c; box-shadow: 0 0 0 2px rgba(246,200,76,.1); }
+.confirm-membership-choice > input { position: absolute; opacity: 0; pointer-events: none; }
+.confirm-membership-check { display: grid; place-items: center; width: 22px; height: 22px; color: transparent; border: 1px solid #716539; border-radius: 7px; background: #14130e; }
+.confirm-membership-choice input:checked + .confirm-membership-check { color: #17130a; border-color: #f6c84c; background: #f6c84c; }
+.confirm-membership-copy { min-width: 0; }
+.confirm-membership-copy small, .confirm-membership-copy strong, .confirm-membership-copy em { display: block; }
+.confirm-membership-copy small { color: #f6c84c; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.confirm-membership-copy strong { margin-top: .15rem; color: #fff6d3; font-size: .86rem; overflow-wrap: anywhere; }
+.confirm-membership-copy em { margin-top: .2rem; color: #b9ae87; font-size: .7rem; font-style: normal; line-height: 1.35; }
+.confirm-membership-info { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: #f6c84c; border: 1px solid rgba(246,200,76,.35); border-radius: 50%; background: rgba(246,200,76,.08); cursor: pointer; }
+.confirm-membership-pitch { margin: 0 0 .75rem; color: #a89f82; font-size: .7rem; line-height: 1.45; }
+.confirm-welcome-note { color: #ffe9a2; border-color: rgba(246,200,76,.28); background: rgba(246,200,76,.09); }
+.confirm-welcome-note i { margin-right: .35rem; color: #f6c84c; }
+
+.confirm-payable-row {
+    margin-top: 0.35rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(246, 200, 76, 0.45);
+}
+
+.confirm-payable-row .confirm-label,
+.confirm-payable-row .confirm-value {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.confirm-wallet-note {
+    margin-top: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid rgba(140, 255, 176, 0.28);
+    border-radius: var(--radius-lg);
+    background: rgba(36, 139, 77, 0.12);
+    color: #b9f7cd;
+    font-size: 0.8rem;
+    line-height: 1.45;
 }
 
 .confirm-note {
@@ -2793,7 +2847,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    transition: all 0.3s ease;
+    transition: 0.3s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-select-btn:hover {
@@ -2866,7 +2920,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-popup-close:hover {
@@ -2914,7 +2968,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: all 0.3s ease;
+    transition: 0.3s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-confirm-btn:hover {
@@ -7430,3 +7484,129 @@ body.has-selected-service .booking-intro {
         display: none !important;
     }
 }
+
+/* ===== KWIKKWASH VISIBILITY OPTIMIZATION ===== */
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *::before,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *::after,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-card::after {
+    animation-play-state: paused !important;
+}
+
+/* ===== KWIKKWASH SCROLL PRIORITY ===== */
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout {
+    visibility: hidden !important;
+    transition: none !important;
+}
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout *,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout::before,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout::after {
+    animation-play-state: paused !important;
+}
+
+/* ===== KWIKKWASH TRANSFORM SPARKLE ENGINE ===== */
+.kwa-orbit-border { display: none; }
+@supports (container-type: size) and (width: 1cqmax) and (translate: 0px 0px) {
+    .cleaning-sparkle-rollout { container-type: size; }
+    .cleaning-sparkle-rollout .orbit-clean-star { left: 0; top: 0; transition: none; }
+    .cleaning-sparkle-rollout .corner-clean-spark { transition: none; }
+    .service-card-sparkle-rollout .orbit-clean-star { animation-name: kwaStarTransform; }
+    .service-card-sparkle-rollout .cleaning-sparkle-rollout::before { content: none; animation: none; }
+    .service-card-sparkle-rollout .kwa-orbit-border {
+        display: block; position: absolute; inset: 0; padding: 2px; border-radius: inherit; overflow: hidden; pointer-events: none;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .service-card-sparkle-rollout .kwa-orbit-border::before {
+        content: ""; position: absolute; left: 50%; top: 50%; width: 200cqmax; height: 200cqmax;
+        background: conic-gradient(transparent 0deg 250deg, rgba(102,225,246,0.24) 274deg, rgba(226,252,255,1) 302deg, #ffd95f 326deg, transparent 352deg 360deg);
+        animation: kwaOrbitRotation 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 160ms) var(--sparkle-rounds) both;
+    }
+    @keyframes kwaOrbitRotation {
+        0% { transform: translate(-50%,-50%) rotate(0deg); opacity: 0; }
+        8%, 88% { opacity: 1; }
+        100% { transform: translate(-50%,-50%) rotate(360deg); opacity: 0; }
+    }
+    @keyframes kwaStarTransform {
+        0% { translate: 8cqw -2px; opacity: 0; rotate: 0deg; scale: 0.45; }
+        5% { opacity: 1; scale: 1; }
+        22% { translate: calc(100cqw - 9px) -2px; rotate: 150deg; scale: 1; }
+        27% { translate: calc(100cqw - 7px) 15cqh; rotate: 190deg; scale: 1.25; }
+        47% { translate: calc(100cqw - 7px) calc(100cqh - 9px); rotate: 330deg; scale: 1; }
+        52% { translate: 72cqw calc(100cqh - 7px); rotate: 370deg; scale: 1.2; }
+        72% { translate: -2px calc(100cqh - 7px); rotate: 510deg; scale: 1; }
+        77% { translate: -2px 68cqh; rotate: 550deg; scale: 1.2; }
+        95% { translate: -2px -2px; opacity: 1; rotate: 690deg; scale: 1; }
+        100% { translate: 8cqw -2px; opacity: 0; rotate: 720deg; scale: 0.4; }
+    }
+    html:is(.kwa-scroll-active, .kwa-page-hidden) .kwa-orbit-border::before { animation-play-state: paused !important; }
+}
+
+
+/* ===== KWIKKWASH COMPACT ENHANCE BOOKING ===== */
+#bookingConfirmPopup .kwa-enhance-box { width:100%; max-width:380px; max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); }
+.kwa-enhance-box .confirm-header { flex-shrink:0; padding:1rem .85rem; }
+.kwa-enhance-box .confirm-header h3 { font-size:1.05rem; line-height:1.35; }
+.kwa-enhance-box .confirm-body { min-height:0; padding:.95rem; overflow-y:auto; overscroll-behavior:contain; }
+.kwa-enhance-box .kwa-enhance-card { display:block; padding:.85rem; margin:0 0 .65rem; cursor:default; }
+.kwa-enhance-card .confirm-membership-copy small { font-size:.68rem; }
+.kwa-enhance-card .confirm-membership-copy strong { font-size:1.05rem; }
+.kwa-enhance-card .confirm-membership-copy em { font-size:.8rem; }
+.kwa-enhance-benefit { color:var(--primary); font-size:clamp(1.15rem,4.5vw,1.45rem); font-weight:800; line-height:1.25; margin:.7rem 0 .4rem; overflow-wrap:anywhere; }
+.kwa-enhance-box .confirm-membership-pitch { font-size:.82rem; line-height:1.5; margin:0 0 .65rem; color:var(--text-secondary); }
+.kwa-enhance-box .confirm-wallet-note { margin:.5rem 0; padding:.7rem; font-size:.8rem; }
+.kwa-enhance-box .confirm-detail-row { align-items:center; gap:.65rem; padding:.65rem 0; }
+.kwa-enhance-box .confirm-label { font-size:.82rem; min-width:0; }
+.kwa-enhance-box .confirm-value { flex-shrink:0; font-size:.95rem; }
+.kwa-enhance-box .kwa-enhance-actions { display:flex; flex-direction:column; flex-shrink:0; gap:.5rem; padding:.8rem .95rem; }
+.kwa-enhance-actions .confirm-btn { flex:none; width:100%; min-height:44px; padding:.65rem; font-size:.85rem; line-height:1.35; white-space:normal; }
+.kwa-enhance-actions .cancel { background:transparent; box-shadow:none; }
+.kwa-enhance-actions .confirm-btn:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+#kwaBookingAddons:empty { display:none; }
+.kwa-addon-loading { display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:58px; margin-top:.55rem; border:1px solid rgba(212,175,55,.18); border-radius:12px; color:#baa96d; font-size:.76rem; }
+.kwa-booking-addons { overflow:hidden; margin-top:.55rem; border:1px solid rgba(212,175,55,.34); border-radius:13px; background:linear-gradient(145deg,rgba(212,175,55,.085),rgba(10,10,10,.96) 52%); }
+.kwa-booking-addons > header { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.65rem .7rem; border-bottom:1px solid rgba(212,175,55,.18); }
+.kwa-booking-addons > header > span { display:grid; grid-template-columns:18px minmax(0,1fr); column-gap:.4rem; min-width:0; }
+.kwa-booking-addons > header i { grid-row:1 / 3; align-self:center; color:#f3c94f; }
+.kwa-booking-addons > header b { color:#f5edcf; font-size:.82rem; line-height:1.2; }
+.kwa-booking-addons > header small { color:#9f9576; font-size:.65rem; }
+.kwa-booking-addons > header > strong { flex:0 0 auto; color:#f3c94f; font-size:.88rem; }
+.kwa-addon-list { display:grid; }
+.kwa-addon-row { position:relative; display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:.55rem; min-height:52px; padding:.5rem .65rem; border-bottom:1px solid rgba(255,255,255,.065); cursor:pointer; transition:background .16s ease,border-color .16s ease; }
+.kwa-addon-row:last-child { border-bottom:0; }
+.kwa-addon-row:hover,.kwa-addon-row.is-selected { background:rgba(212,175,55,.085); }
+.kwa-addon-row input { position:absolute; opacity:0; pointer-events:none; }
+.kwa-addon-check { display:grid; place-items:center; width:22px; height:22px; border:1px solid rgba(212,175,55,.45); border-radius:7px; color:#d7b942; background:#111; font-size:.58rem; transition:transform .16s ease,background .16s ease,color .16s ease; }
+.kwa-addon-row.is-selected .kwa-addon-check { transform:rotate(45deg); color:#191405; background:linear-gradient(135deg,#ffe47c,#e8b62f); }
+.kwa-addon-copy { display:grid; gap:.14rem; min-width:0; }
+.kwa-addon-copy strong { overflow:hidden; color:#eee6cc; font-size:.76rem; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
+.kwa-addon-copy small { display:-webkit-box; overflow:hidden; color:#9c9788; font-size:.63rem; line-height:1.35; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.kwa-addon-row > b { flex:0 0 auto; color:#f0cb58; font-size:.74rem; white-space:nowrap; }
+.kwa-addon-more { display:flex; align-items:center; justify-content:center; gap:.4rem; width:100%; min-height:38px; border:0; border-top:1px solid rgba(212,175,55,.18); color:#d9bd59; background:rgba(212,175,55,.035); font:inherit; font-size:.7rem; font-weight:700; cursor:pointer; }
+.kwa-addon-more:focus-visible { outline:2px solid var(--primary); outline-offset:-3px; }
+.kwa-confirm-addon-row .confirm-label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.4rem; }
+.kwa-confirm-addon-row .confirm-label small { grid-column:2; display:block; max-width:210px; margin-top:.15rem; color:var(--text-muted); font-size:.65rem; line-height:1.35; overflow-wrap:anywhere; }
+@media (max-width:360px) { .kwa-addon-row { grid-template-columns:22px minmax(0,1fr) auto; gap:.42rem; padding:.48rem .52rem; } .kwa-addon-copy strong { font-size:.72rem; } .kwa-addon-row > b { font-size:.7rem; } }
+@media (max-width:360px) { #bookingConfirmPopup .kwa-enhance-box { max-width:100%; } .kwa-enhance-box .confirm-body { padding:.75rem; } .kwa-enhance-box .confirm-header { padding:.8rem .6rem; } .kwa-enhance-box .kwa-enhance-actions { padding:.65rem .75rem; } }
+@media (max-height:500px) { .kwa-enhance-box .confirm-header { padding:.65rem; } .kwa-enhance-box .kwa-enhance-actions { padding:.5rem .75rem; } }
+
+/* ===== KWIKKWASH SERVICE RETRY DESIGN ===== */
+#servicesList > .error-message { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 24px 16px; text-align: center; background: rgba(212,175,55,.045); border: 1px solid rgba(212,175,55,.38); border-radius: 14px; color: #e8b944; }
+#servicesList > .error-message > i { color: #e8b944; font-size: 30px; margin-bottom: 10px; }
+#servicesList > .error-message p { color: #e8b944; line-height: 1.5; margin: 8px 0; }
+#servicesList > .error-message p.hint { color: #bdbdbd; font-size: 13px; }
+#servicesList > .error-message .retry-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 120px; min-height: 44px; margin-top: 12px; color: #e8b944; }
+#servicesList > .error-message .retry-btn i { color: inherit; font-size: 15px; margin: 0; }
+
+/* ===== KWIKKWASH SLOT RETRY DESIGN ===== */
+#slotsContainer > .error-message { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 24px 16px; text-align: center; background: rgba(212,175,55,.045); border: 1px solid rgba(212,175,55,.38); border-radius: 14px; color: #e8b944; }
+#slotsContainer > .error-message > i { color: #e8b944; font-size: 30px; margin-bottom: 10px; }
+#slotsContainer > .error-message p { color: #e8b944; line-height: 1.5; margin: 8px 0; }
+#slotsContainer > .error-message p.hint { color: #bdbdbd; font-size: 13px; }
+#slotsContainer > .error-message .retry-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 120px; min-height: 44px; margin-top: 12px; color: #e8b944; }
+#slotsContainer > .error-message .retry-btn i { color: inherit; font-size: 15px; margin: 0; }
+
+/* ===== KWIKKWASH 7 DAY INTRO ===== */
+html .booking-intro:not(.kwa-intro-playing) .booking-intro-card { padding-bottom: clamp(1.2rem, 3vw, 2rem); } html .booking-intro:not(.kwa-intro-playing) .booking-intro-card::after { display: none !important; animation: none !important; } .booking-intro.kwa-intro-playing .booking-intro-fx { animation: kwaIntroLifetime var(--intro-clean-cycle, 20s) linear 1 both; } @keyframes kwaIntroLifetime { from { opacity: 1; } to { opacity: 1; } }

@@ -22,16 +22,17 @@
     <meta name="twitter:image:alt" content="Book a Kwikkwash ProClean doorstep cleaning service">
     <link rel="sitemap" type="application/xml" href="https://kwikkwash.com/sitemap.xml">
     <meta name="theme-color" content="#F6C84C">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" href="/favicon.ico">
-    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" type="image/png" href="../icon-192.png">
+    <link rel="apple-touch-icon" href="../icon-192.png">
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="preload" as="image" href="assets/microfiber-cloth-realistic.png" type="image/png">
-    <link rel="preload" as="image" href="assets/vacuum-extractor-nozzle-realistic.png" type="image/png">
-    <link rel="preload" as="image" href="assets/doorstep-service-rider-realistic.png" type="image/png">
-    <link rel="preload" as="image" href="assets/smartphone-frame-premium.png" type="image/png">
+    
+    
+    
+    
     
     <script>
         window.initMap = function() {
@@ -39,20 +40,43 @@
             console.log('Google Maps ready');
         };
 
-        (function loadGoogleMaps() {
-            const script = document.createElement('script');
-            script.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB82gWcx0dAeta4yTi7ZjmNjAa-CgC1aI0&libraries=places,geometry&callback=initMap&v=weekly';
-            script.async = true;
-            script.defer = true;
-            script.onerror = () => console.error('Google Maps failed to load');
-            document.head.appendChild(script);
+        (function () {
+            let pending = null;
+            let attempt = 0;
+            const isReady = () => Boolean(window.google?.maps?.Map && window.google?.maps?.Geocoder && window.google?.maps?.places?.SearchBox);
+            window.kwikkwashLoadGoogleMaps = function () {
+                if (isReady()) return Promise.resolve(true);
+                if (pending) return pending;
+                pending = new Promise(resolve => {
+                    const script = document.createElement("script");
+                    const callbackName = "kwikkwashMapsReady" + (++attempt);
+                    const baseUrl = "https://maps.googleapis.com/maps/api/js?key=AIzaSyB82gWcx0dAeta4yTi7ZjmNjAa-CgC1aI0&libraries=places,geometry&callback=initMap&v=weekly";
+                    let settled = false;
+                    const finish = success => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        if (success) window.googleMapsReady = true;
+                        else script.remove();
+                        window[callbackName] = () => {};
+                        resolve(success);
+                    };
+                    const timer = setTimeout(() => finish(false), 15000);
+                    window[callbackName] = () => finish(isReady());
+                    script.src = baseUrl.replace("callback=initMap", "callback=" + callbackName);
+                    script.async = true;
+                    script.onerror = () => finish(false);
+                    document.head.appendChild(script);
+                }).finally(() => { pending = null; });
+                return pending;
+            };
         })();
     </script>
     
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=20261118-topbar-profile">
-    <link rel="stylesheet" href="auth.css?v=20261122-booking-history">
+    
+    <link rel="stylesheet" href="style.css?v=20261201-proclean-v4">
+<link rel="stylesheet" href="auth.css?v=20261201-proclean-v4">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -132,7 +156,7 @@
         <div id="kwaProductAccountSlot" class="kwa-product-account-slot" aria-label="Account access"></div>
         <header class="booking-intro">
             <div class="booking-intro-card">
-                <div class="booking-intro-fx" aria-hidden="true">
+                <template class="kwa-intro-template"><div class="booking-intro-fx" aria-hidden="true">
                     <span class="booking-phone-stage">
                         <span class="booking-phone-device">
                             <span class="booking-phone-speaker"></span>
@@ -253,7 +277,7 @@
                     <span class="booking-glint booking-glint-three">✦</span>
                     <span class="booking-glint booking-glint-four">✦</span>
                 </div>
-                <div class="booking-intro-content">
+                </template><div class="booking-intro-content">
                     <p class="booking-eyebrow">Professional doorstep cleaning</p>
                     <h1>Book Car &amp; Home Cleaning Services</h1>
                     <p class="booking-description">Choose your city and ProClean service to view live availability, transparent pricing and convenient booking slots.</p>
@@ -311,7 +335,7 @@
                     </div>
 
                     <div class="total-row discount" id="discountRow" style="display: none;">
-                        <span><i class="fas fa-ticket-alt"></i> Firstbook Discount</span>
+                        <span><i class="fas fa-ticket-alt"></i> Welcome offer</span>
                         <span>-Rs <span id="discount">0.00</span></span>
                     </div>
                     <div class="total-row final">
@@ -734,8 +758,8 @@
         <i class="fab fa-whatsapp" aria-hidden="true"></i>
     </a>
 
-    <script src="auth.js?v=20261122-booking-history"></script>
-    <script src="script.js?v=20261118-address-ux"></script>
+<script src="auth.js?v=20261201-proclean-v4"></script>
+    <script src="script.js?v=20261201-proclean-v4"></script>
 </body>
 </html>
 

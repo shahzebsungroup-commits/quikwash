@@ -8,6 +8,8 @@
     const PROMPT_DELAY_MS = 3500;
     const PROMPT_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
     const BOOKING_BATCH_SIZE = 2;
+    const MEMBERSHIP_INTENT_KEY = "kwikkwash_membership_intent";
+    const REFERRAL_CODE_KEY = "kwikkwash_referral_code";
     const IS_HOME_PAGE = document.body?.dataset.kwaPage === "home";
     const PRODUCT_URL = IS_HOME_PAGE ? "product/" : "./";
     const GOOGLE_MAPS_API_KEY = "AIzaSyB82gWcx0dAeta4yTi7ZjmNjAa-CgC1aI0";
@@ -37,7 +39,45 @@
         isNewCustomer: false,
         otpRequesting: false,
         autoOtpTimer: null,
+        referralClaimCode: "",
+        notification: { mode: "unknown", message: "Checking this device..." },
     };
+
+    function captureReferralCode() {
+        const code = new URLSearchParams(window.location.search).get("ref");
+        if (!code || !/^[A-Za-z0-9_-]{6,20}$/.test(code)) return;
+        localStorage.setItem(REFERRAL_CODE_KEY, code.toUpperCase());
+        state.referralClaimCode = "";
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("ref");
+        window.history.replaceState({}, document.title, cleanUrl.href);
+    }
+
+    async function claimPendingReferral() {
+        const code = localStorage.getItem(REFERRAL_CODE_KEY);
+        if (!code || !state.user) return null;
+        if (state.referralClaimCode === code) return { claimed: true, already_claimed: true };
+        try {
+            const response = await authFetch("/referral/claim", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ referral_code: code }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(apiMessage(data, "Referral could not be linked"));
+            state.referralClaimCode = code;
+            if (!data.already_claimed && typeof window.showToast === "function") {
+                window.showToast("Referral saved for your next booking. Coins unlock after service completion.");
+            }
+            return data;
+        } catch (error) {
+            if (/own referral|already linked|not found|invalid referral/i.test(error.message || "")) {
+                localStorage.removeItem(REFERRAL_CODE_KEY);
+                state.referralClaimCode = "";
+            }
+            return null;
+        }
+    }
     let resolveReady;
     const ready = new Promise(resolve => { resolveReady = resolve; });
 
@@ -104,13 +144,10 @@
                     body: JSON.stringify({ refresh_token: state.refreshToken }),
                 });
                 const data = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error("refresh failed");
+                if (response.status === 401 || response.status === 403) { clearTokens(); return false; } if (!response.ok || !data.access_token) throw new Error("Session refresh temporarily unavailable");
                 storeTokens(data);
                 return true;
-            } catch (error) {
-                clearTokens();
-                return false;
-            } finally {
+            } catch (error) { throw error; } finally {
                 state.refreshing = null;
             }
         })();
@@ -118,34 +155,205 @@
     }
 
     async function authFetch(path, options = {}, retry = true) {
+        const targetUrl = new URL(path.startsWith("http") ? path : `${API_ROOT}${path}`);
+        if (targetUrl.protocol !== "https:" || targetUrl.origin !== new URL(API_ROOT).origin || targetUrl.username || targetUrl.password) throw new Error("Untrusted API destination blocked");
         const headers = new Headers(options.headers || {});
         if (state.accessToken) headers.set("Authorization", `Bearer ${state.accessToken}`);
-        const response = await fetch(path.startsWith("http") ? path : `${API_ROOT}${path}`, {
-            ...options,
-            headers,
-        });
+        const method = String(options.method || "GET").toUpperCase();
+        const safeRequest = method === "GET" || method === "HEAD" || (method === "POST" && path === "/checkout/quote");
+        const controller = safeRequest && !options.signal && typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+        let response;
+        try {
+            response = await fetch(targetUrl.href, { ...options, headers, ...(controller ? { signal: controller.signal } : {}) });
+        } catch (error) {
+            if (controller?.signal.aborted) throw new Error("Connection timed out. Please try again.");
+            if (navigator.onLine === false) throw new Error("You are offline. Check your internet connection.");
+            throw error;
+        } finally {
+            clearTimeout(timer);
+        }
         if (response.status === 401 && retry && state.refreshToken && await refreshSession()) {
             return authFetch(path, options, false);
         }
         return response;
     }
 
-    async function loadMe() {
-        if (!state.accessToken && !(await refreshSession())) {
-            state.user = null;
-            updateAccountButton();
-            return null;
+    function pushSupported() {
+        return window.isSecureContext
+            && "serviceWorker" in navigator
+            && "PushManager" in window
+            && "Notification" in window;
+    }
+
+    function vapidKeyBytes(value) {
+        const padding = "=".repeat((4 - value.length % 4) % 4);
+        const decoded = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
+        return Uint8Array.from(decoded, character => character.charCodeAt(0));
+    }
+
+    function siteBaseUrl() {
+        const manifest = document.querySelector('link[rel="manifest"]');
+        return new URL("./", manifest?.href || document.baseURI);
+    }
+
+    async function notificationRegistration() {
+        const base = siteBaseUrl();
+        const registration = await navigator.serviceWorker.register(
+            new URL("service-worker.js", base).href,
+            { scope: base.pathname }
+        );
+        const ready = await navigator.serviceWorker.ready;
+        return ready.scope === registration.scope ? ready : registration;
+    }
+
+    function notificationMarkup() {
+        const unavailable = !pushSupported();
+        return `<section class="kwa-notification-card" id="kwaNotificationCard" aria-live="polite">
+            <span class="kwa-notification-icon"><i class="fas fa-bell"></i></span>
+            <span class="kwa-notification-copy">
+                <strong>Booking alerts</strong>
+                <small id="kwaNotificationStatus">${unavailable ? "Not supported on this browser" : "Checking this device..."}</small>
+            </span>
+            <button id="kwaNotificationToggle" type="button" ${unavailable ? "disabled" : ""}>${unavailable ? "Unavailable" : "Please wait"}</button>
+            <p>Optional booking, wallet and membership alerts. Essential sign-in storage stays on; no advertising cookies are used.</p>
+        </section>`;
+    }
+
+    function setNotificationUi(mode, message) {
+        state.notification = { mode, message };
+        const card = document.getElementById("kwaNotificationCard");
+        const status = document.getElementById("kwaNotificationStatus");
+        const button = document.getElementById("kwaNotificationToggle");
+        if (!card || !status || !button) return state.notification;
+        card.dataset.state = mode;
+        status.textContent = message;
+        button.disabled = ["loading", "unsupported", "disabled"].includes(mode);
+        button.textContent = mode === "enabled" ? "Turn off"
+            : mode === "blocked" ? "Browser settings"
+            : mode === "loading" ? "Please wait"
+            : mode === "disabled" ? "Not available"
+            : mode === "unsupported" ? "Unavailable"
+            : "Turn on";
+        return state.notification;
+    }
+
+    async function inspectNotificationState() {
+        if (!pushSupported()) {
+            return setNotificationUi("unsupported", "Not supported on this browser");
         }
+        if (Notification.permission === "denied") {
+            return setNotificationUi("blocked", "Blocked in browser settings");
+        }
+        setNotificationUi("loading", "Checking this device...");
         try {
+            const configResponse = await authFetch("/notifications/config");
+            const config = await configResponse.json().catch(() => ({}));
+            if (!configResponse.ok) throw new Error(apiMessage(config, "Could not check alerts"));
+            if (!config.enabled || !config.public_key) {
+                return setNotificationUi("disabled", "Alerts are temporarily unavailable");
+            }
+            const registration = await notificationRegistration();
+            const subscription = await registration.pushManager.getSubscription();
+            if (!subscription) {
+                return setNotificationUi("off", Notification.permission === "granted" ? "Off on this device" : "Get useful service updates");
+            }
+            const statusResponse = await authFetch("/notifications/push/status", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ endpoint: subscription.endpoint }),
+            });
+            const statusData = await statusResponse.json().catch(() => ({}));
+            return setNotificationUi(statusResponse.ok && statusData.enabled ? "enabled" : "off", statusResponse.ok && statusData.enabled ? "On for this device" : "Tap Turn on to reconnect");
+        } catch (error) {
+            return setNotificationUi("off", "Could not check alerts — try again");
+        }
+    }
+
+    async function enableNotifications() {
+        if (!pushSupported()) return setNotificationUi("unsupported", "Not supported on this browser");
+        if (Notification.permission === "denied") return setNotificationUi("blocked", "Blocked in browser settings");
+        setNotificationUi("loading", "Updating this device...");
+        try {
+            // Keep the native permission call inside the customer's click gesture.
+            const permission = Notification.permission === "granted"
+                ? "granted"
+                : await Notification.requestPermission();
+            if (permission !== "granted") {
+                return setNotificationUi(permission === "denied" ? "blocked" : "off", permission === "denied" ? "Blocked in browser settings" : "Permission was not enabled");
+            }
+            const configResponse = await authFetch("/notifications/config");
+            const config = await configResponse.json().catch(() => ({}));
+            if (!configResponse.ok || !config.enabled || !config.public_key) {
+                throw new Error(apiMessage(config, "Alerts are temporarily unavailable"));
+            }
+            const registration = await notificationRegistration();
+            let subscription = await registration.pushManager.getSubscription();
+            subscription = subscription || await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: vapidKeyBytes(config.public_key),
+            });
+            const saveResponse = await authFetch("/notifications/push/subscribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(subscription.toJSON()),
+            });
+            const saved = await saveResponse.json().catch(() => ({}));
+            if (!saveResponse.ok) throw new Error(apiMessage(saved, "Could not enable alerts"));
+            const result = setNotificationUi("enabled", "On for this device");
+            if (typeof window.showToast === "function") window.showToast("Kwikkwash alerts enabled");
+            return result;
+        } catch (error) {
+            return setNotificationUi("off", error.message || "Could not update alerts");
+        }
+    }
+
+    async function disableNotifications() {
+        if (!pushSupported()) return setNotificationUi("unsupported", "Not supported on this browser");
+        setNotificationUi("loading", "Turning off alerts...");
+        try {
+            const registration = await notificationRegistration();
+            const subscription = await registration.pushManager.getSubscription();
+            if (subscription) {
+                const response = await authFetch("/notifications/push/unsubscribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ endpoint: subscription.endpoint }),
+                });
+                if (!response.ok) throw new Error("Could not turn off alerts");
+                await subscription.unsubscribe();
+            }
+            return setNotificationUi("off", "Off on this device");
+        } catch (error) {
+            return setNotificationUi("enabled", error.message || "Could not update alerts");
+        }
+    }
+
+    async function toggleNotifications() {
+        if (!pushSupported()) return;
+        let current = state.notification;
+        if (!current || current.mode === "unknown") current = await inspectNotificationState();
+        if (current.mode === "blocked") {
+            if (typeof window.showToast === "function") window.showToast("Allow notifications for kwikkwash.com in your browser settings");
+            return current;
+        }
+        return current.mode === "enabled" ? disableNotifications() : enableNotifications();
+    }
+
+    async function loadMe() {
+        try {
+            if (!state.accessToken && !(await refreshSession())) { state.user = null; updateAccountButton(); return null; }
             const response = await authFetch("/me");
             const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(apiMessage(data, "Could not load profile"));
+            if (response.status === 401) { clearTokens(); updateAccountButton(); syncBookingFields(); return null; }
+            if (!response.ok || !data.customer) throw new Error("Profile temporarily unavailable");
             state.user = data.customer;
             updateAccountButton();
             syncBookingFields();
+            await claimPendingReferral();
             return state.user;
         } catch (error) {
-            clearTokens();
+            console.warn("Profile verification temporarily unavailable");
             updateAccountButton();
             return null;
         }
@@ -161,7 +369,7 @@
             <aside id="kwaAccountDrawer" class="kwa-account-drawer" aria-label="Kwikkwash menu" aria-hidden="true">
                 <div class="kwa-drawer-topbar">
                     <span>Kwikkwash</span>
-                    <button id="kwaDrawerClose" type="button" aria-label="Close menu"><i class="fas fa-xmark"></i></button>
+                    <button id="kwaDrawerClose" type="button" aria-label="Close account panel"><i class="fas fa-xmark"></i><span>Close</span></button>
                 </div>
                 <div id="kwaDrawerBody"></div>
             </aside>
@@ -278,6 +486,7 @@
         state.homePromptActive = false;
         document.getElementById("kwaModal")?.classList.remove("is-open");
         document.getElementById("kwaModal")?.classList.remove("is-compact-auth");
+        document.getElementById("kwaModal")?.classList.remove("is-otp-auth");
         document.body.classList.remove("kwa-modal-open");
         if (!preserveBookingFlow && state.bookingResolver && !(state.user?.phone_verified && state.user?.name)) {
             state.bookingResolver(null);
@@ -353,6 +562,7 @@
         state.compactAuth = compact;
         state.authType = "phone";
         document.getElementById("kwaModal")?.classList.toggle("is-compact-auth", compact);
+        document.getElementById("kwaModal")?.classList.remove("is-otp-auth");
         const prefill = options.identifier || "";
         modalBody().innerHTML = `
             <div class="kwa-auth-heading ${compact ? "kwa-auth-heading-compact" : ""}">
@@ -484,23 +694,83 @@
         return "Please check your text messages.";
     }
 
+    function setOtpVisualState(nextState, statusText) {
+        const stage = document.getElementById("kwaOtpStage");
+        if (!stage) return;
+        stage.dataset.otpState = nextState;
+        if (statusText) {
+            const status = document.getElementById("kwaOtpDialStatus");
+            if (status) status.textContent = statusText;
+        }
+    }
+
+    function updateOtpCountdownVisual(remaining, total) {
+        const stage = document.getElementById("kwaOtpStage");
+        const countdown = document.getElementById("kwaOtpCountdown");
+        const progress = document.getElementById("kwaOtpProgress");
+        if (!stage || !countdown || !progress) return;
+        const safeRemaining = Math.max(0, Number(remaining) || 0);
+        const safeTotal = Math.max(1, Number(total) || 1);
+        const percent = Math.max(0, Math.min(100, (safeRemaining / safeTotal) * 100));
+        countdown.textContent = String(Math.ceil(safeRemaining)).padStart(2, "0");
+        progress.style.strokeDashoffset = String(100 - percent);
+        stage.dataset.remaining = String(safeRemaining);
+        if (["countdown", "late", "expired"].includes(stage.dataset.otpState)) {
+            if (safeRemaining <= 0) setOtpVisualState("expired", "READY TO RESEND");
+            else if (safeRemaining <= Math.min(15, Math.ceil(safeTotal * .25))) setOtpVisualState("late", "CODE WINDOW");
+            else setOtpVisualState("countdown", "SECONDS REMAINING");
+        }
+    }
+
+    function otpSuccessPause() {
+        const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        return new Promise(resolve => setTimeout(resolve, reducedMotion ? 160 : 760));
+    }
+
     function renderOtp() {
         const challenge = state.challenge;
         state.otpSubmitting = false;
+        document.getElementById("kwaModal")?.classList.add("is-otp-auth");
+        const initialCountdown = Math.max(1, Number(challenge.resend_after) || 60);
         modalBody().innerHTML = `
-            <div class="kwa-auth-heading ${state.compactAuth ? "kwa-auth-heading-compact" : ""}">
-                ${state.compactAuth ? "" : `<span class="kwa-eyebrow">VERIFY CONTACT</span>`}
-                <h2 id="kwaModalTitle">Enter OTP</h2>
-                <p>${escapeHtml(otpDeliveryMessage(challenge.channel))}</p>
-            </div>
-            <form id="kwaOtpForm" class="kwa-form">
-                <input id="kwaOtp" class="kwa-otp-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000" required>
-                <p id="kwaInlineMessage" class="kwa-inline-message" role="alert"></p>
+            <section id="kwaOtpStage" class="kwa-otp-stage" data-otp-state="countdown" data-remaining="${initialCountdown}">
+                <div class="kwa-auth-heading kwa-otp-heading ${state.compactAuth ? "kwa-auth-heading-compact" : ""}">
+                    <span class="kwa-eyebrow">SECURE VERIFICATION</span>
+                    <h2 id="kwaModalTitle">Enter OTP</h2>
+                    <p>${escapeHtml(otpDeliveryMessage(challenge.channel))}</p>
+                </div>
+                <div class="kwa-otp-dial" aria-hidden="true">
+                    <div class="kwa-otp-segments"></div>
+                    <div class="kwa-otp-ticks"></div>
+                    <svg class="kwa-otp-progress" viewBox="0 0 120 120" focusable="false">
+                        <circle class="kwa-otp-progress-track" cx="60" cy="60" r="52" pathLength="100"></circle>
+                        <circle id="kwaOtpProgress" class="kwa-otp-progress-value" cx="60" cy="60" r="52" pathLength="100"></circle>
+                    </svg>
+                    <div class="kwa-otp-numerals">
+                        <span style="--otp-angle:0deg">0</span><span style="--otp-angle:45deg">1</span>
+                        <span style="--otp-angle:90deg">2</span><span style="--otp-angle:135deg">3</span>
+                        <span style="--otp-angle:180deg">4</span><span style="--otp-angle:225deg">5</span>
+                        <span style="--otp-angle:270deg">6</span><span style="--otp-angle:315deg">7</span>
+                    </div>
+                    <div class="kwa-otp-particles"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <div class="kwa-otp-core">
+                        <strong id="kwaOtpCountdown">${String(initialCountdown).padStart(2, "0")}</strong>
+                        <svg class="kwa-otp-success-mark" viewBox="0 0 64 64" focusable="false">
+                            <circle cx="32" cy="32" r="27"></circle>
+                            <path d="M18 33.5 27.5 43 47 22"></path>
+                        </svg>
+                        <small id="kwaOtpDialStatus">SECONDS REMAINING</small>
+                    </div>
+                </div>
+                <form id="kwaOtpForm" class="kwa-form kwa-otp-form">
+                <input id="kwaOtp" class="kwa-otp-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit one-time password" required>
+                <p id="kwaInlineMessage" class="kwa-inline-message" role="alert" aria-live="polite"></p>
                 <div class="kwa-secondary-actions">
                     <button id="kwaChangeContact" type="button">Change number</button>
-                    <button id="kwaResendOtp" type="button" disabled>Resend in <span>${challenge.resend_after || 60}</span>s</button>
+                    <button id="kwaResendOtp" type="button" disabled>Resend in <span>${initialCountdown}</span>s</button>
                 </div>
-            </form>
+                </form>
+            </section>
         `;
         document.getElementById("kwaOtpForm").addEventListener("submit", handleVerifyOtp);
         document.getElementById("kwaChangeContact").addEventListener("click", () => renderIdentifier({ type: state.authType, compact: state.compactAuth }));
@@ -508,15 +778,25 @@
         const input = document.getElementById("kwaOtp");
         input.addEventListener("input", () => {
             input.value = input.value.replace(/\D/g, "").slice(0, 6);
-            if (input.value.length === 6) handleVerifyOtp();
-            else setInlineMessage("");
+            if (input.value.length === 6) {
+                setOtpVisualState("verifying", "VERIFYING CODE");
+                handleVerifyOtp();
+            } else {
+                setInlineMessage("");
+                const remainingNow = Number(document.getElementById("kwaOtpStage")?.dataset.remaining || initialCountdown);
+                setOtpVisualState(remainingNow > 0 ? "countdown" : "expired", remainingNow > 0 ? "SECONDS REMAINING" : "READY TO RESEND");
+                updateOtpCountdownVisual(remainingNow, initialCountdown);
+            }
         });
-        let remaining = challenge.resend_after || 60;
+        let remaining = initialCountdown;
+        updateOtpCountdownVisual(remaining, initialCountdown);
         const timer = setInterval(() => {
             const button = document.getElementById("kwaResendOtp");
             if (!button) return clearInterval(timer);
             remaining -= 1;
-            button.querySelector("span").textContent = Math.max(remaining, 0);
+            const count = button.querySelector("span");
+            if (count) count.textContent = Math.max(remaining, 0);
+            updateOtpCountdownVisual(remaining, initialCountdown);
             if (remaining <= 0) {
                 clearInterval(timer);
                 button.disabled = false;
@@ -532,6 +812,7 @@
         if (!input || input.value.length !== 6 || state.otpSubmitting) return;
         state.otpSubmitting = true;
         input.disabled = true;
+        setOtpVisualState("verifying", "VERIFYING CODE");
         setInlineMessage("Verifying code...", "success");
         let verified = false;
         try {
@@ -551,8 +832,12 @@
             storeTokens(data);
             state.user = data.customer;
             state.isNewCustomer = Boolean(data.is_new_customer);
+            setOtpVisualState("success", "ACCESS GRANTED");
+            setInlineMessage("Contact verified securely.", "success");
+            await otpSuccessPause();
             updateAccountButton();
             syncBookingFields();
+            await claimPendingReferral();
             if (IS_HOME_PAGE && state.homePromptActive) {
                 state.homePromptActive = false;
                 closeModal();
@@ -562,8 +847,14 @@
             if (!state.user.name) renderProfileCompletion();
             else finishAuthentication();
         } catch (error) {
+            setOtpVisualState("error", "CODE NOT ACCEPTED");
             setInlineMessage(error.message);
             input.value = "";
+            setTimeout(() => {
+                if (!input.isConnected || state.otpSubmitting) return;
+                const remaining = Number(document.getElementById("kwaOtpStage")?.dataset.remaining || 0);
+                setOtpVisualState(remaining > 0 ? "countdown" : "expired", remaining > 0 ? "SECONDS REMAINING" : "READY TO RESEND");
+            }, 900);
         } finally {
             state.otpSubmitting = false;
             if (!verified && input.isConnected) {
@@ -574,6 +865,7 @@
     }
 
     function renderProfileCompletion({ inDrawer = true } = {}) {
+        document.getElementById("kwaModal")?.classList.remove("is-otp-auth");
         const address = state.user?.addresses?.find(item => item.is_default) || {};
         const editingProfile = Boolean(state.user?.name);
         const profileContent = `
@@ -777,6 +1069,7 @@
     }
 
     function ensureGoogleMapsForProfile() {
+        if (typeof window.kwikkwashLoadGoogleMaps === "function") return window.kwikkwashLoadGoogleMaps();
         if (window.google?.maps?.Geocoder) return Promise.resolve(true);
         return new Promise(resolve => {
             const startedAt = Date.now();
@@ -817,33 +1110,38 @@
 
     async function detectProfileLocation() {
         const button = document.getElementById("kwaDetectLocation");
-        if (!navigator.geolocation) return setInlineMessage("Location detection is not supported on this device.");
+        const addressInput = document.getElementById("kwaProfileAddress");
+        const latInput = document.getElementById("kwaProfileLat");
+        const lngInput = document.getElementById("kwaProfileLng");
+        if (!button || button.disabled || !addressInput || !latInput || !lngInput) return;
+        if (!window.isSecureContext || !navigator.geolocation) return setInlineMessage("Location detection is unavailable. Please enter your address manually.");
+        const originalAddress = addressInput.value;
         setBusy(button, true, "Detecting");
         setInlineMessage("");
-        navigator.geolocation.getCurrentPosition(async position => {
+        let timer;
+        try {
+            const position = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+            });
             const lat = position.coords.latitude;
             const lng = position.coords.longitude;
-            let address = "";
-            try {
-                address = await Promise.race([
-                    reverseGeocodeProfileLocation(lat, lng),
-                    new Promise(resolve => setTimeout(() => resolve(""), 12000)),
-                ]);
-            } catch (error) { /* coordinates remain usable */ }
-            document.getElementById("kwaProfileLat").value = lat;
-            document.getElementById("kwaProfileLng").value = lng;
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error("Invalid coordinates");
+            const address = await Promise.race([reverseGeocodeProfileLocation(lat, lng), new Promise(resolve => { timer = setTimeout(() => resolve(""), 15000); })]).catch(() => "");
+            if (!button.isConnected || !addressInput.isConnected || !latInput.isConnected || !lngInput.isConnected || addressInput.value !== originalAddress) return;
             if (address) {
-                document.getElementById("kwaProfileAddress").value = address;
+                addressInput.value = address; latInput.value = lat; lngInput.value = lng;
                 setInlineMessage("Address detected.", "success");
             } else {
-                setInlineMessage("Your location was detected, but the address could not be found. Please enter your full address.");
-                document.getElementById("kwaProfileAddress").focus();
+                setInlineMessage("Location detected, but address unavailable. Please enter your full address or retry.");
+                addressInput.focus();
             }
-            setBusy(button, false);
-        }, error => {
-            setBusy(button, false);
-            setInlineMessage(error.code === 1 ? "Allow location permission or enter the address manually." : "Location could not be detected.");
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+        } catch (error) {
+            if (!button.isConnected) return;
+            setInlineMessage(error.code === 1 ? "Location permission denied. Tap the site settings icon near the browser address bar, set Location to Allow, then tap Detect Location again. You can also enter your address manually." : error.code === 3 ? "Location detection timed out. Please retry." : "Location unavailable. Enable device location and retry.");
+        } finally {
+            clearTimeout(timer);
+            if (button.isConnected) setBusy(button, false);
+        }
     }
 
     async function saveProfile(event) {
@@ -888,6 +1186,7 @@
                 if (!response.ok) throw new Error(apiMessage(data, "Address could not be saved"));
             }
             await loadMe();
+            if (state.user) inspectNotificationState().catch(() => null);
             state.isNewCustomer = false;
             finishAuthentication();
         } catch (error) {
@@ -898,6 +1197,7 @@
     }
 
     function finishAuthentication() {
+        document.getElementById("kwaModal")?.classList.remove("is-otp-auth");
         updateAccountButton();
         syncBookingFields();
         if (state.bookingResolver && state.user?.phone_verified && state.user?.name) {
@@ -917,6 +1217,256 @@
         `).join("");
     }
 
+    function offerCardsMarkup(offers) {
+        return offers.map(offer => {
+            const value = walletValue(offer.discount_value);
+            const benefit = value > 0
+                ? (String(offer.discount_type || "fixed").toLowerCase() === "percent" ? `${walletNumber(value)}% OFF` : `₹${walletNumber(value)} OFF`)
+                : "SPECIAL";
+            return `<a class="kwa-offer" href="${PRODUCT_URL}">
+                <span class="kwa-offer-icon"><i class="fas fa-gift"></i></span>
+                <span class="kwa-offer-copy"><span class="kwa-offer-meta"><b>Exclusive offer</b><em>${escapeHtml(benefit)}</em></span><strong>${escapeHtml(offer.title)}</strong><p>${escapeHtml(offer.description || "Automatically applied when eligible.")}</p>${offer.code ? `<code>${escapeHtml(offer.code)}</code>` : ""}</span>
+                <i class="fas fa-chevron-right"></i>
+            </a>`;
+        }).join("");
+    }
+
+    function walletValue(value) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : 0;
+    }
+
+    function walletNumber(value) {
+        return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(walletValue(value));
+    }
+
+    function walletDate(value) {
+        if (!value) return "Recent activity";
+        const numeric = Number(value);
+        const source = Number.isFinite(numeric) && numeric < 100000000000 ? numeric * 1000 : value;
+        const date = new Date(source);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    function unwrapWalletPayload(payload, preferredKey) {
+        if (!payload || typeof payload !== "object") return {};
+        if (preferredKey && payload[preferredKey] && typeof payload[preferredKey] === "object") return payload[preferredKey];
+        if (payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)) return payload.data;
+        return payload;
+    }
+
+    async function customerWalletFetch(path) {
+        const response = await authFetch(path);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const error = new Error(apiMessage(data, "Wallet details could not be loaded"));
+            error.status = response.status;
+            throw error;
+        }
+        return data;
+    }
+
+    async function loadWalletMembership() {
+        const profileCity = String(state.user?.preferred_city || "").trim();
+        const membershipPath = profileCity ? `/membership/available?city=${encodeURIComponent(profileCity)}` : "/membership/available";
+        const [walletResult, membershipResult, templatesResult, transactionsResult, settingsResult, referralResult] = await Promise.allSettled([
+            customerWalletFetch("/wallet"),
+            customerWalletFetch("/membership/active"),
+            customerWalletFetch(membershipPath),
+            customerWalletFetch("/wallet/transactions?limit=3"),
+            customerWalletFetch("/wallet/settings"),
+            customerWalletFetch("/referral"),
+        ]);
+        return {
+            wallet: walletResult.status === "fulfilled" ? walletResult.value : null,
+            membership: membershipResult.status === "fulfilled" ? membershipResult.value : null,
+            membershipTemplates: templatesResult.status === "fulfilled" ? templatesResult.value : null,
+            transactions: transactionsResult.status === "fulfilled" ? transactionsResult.value : null,
+            settings: settingsResult.status === "fulfilled" ? settingsResult.value : null,
+            referral: referralResult.status === "fulfilled" ? referralResult.value : null,
+            walletAvailable: walletResult.status === "fulfilled",
+            membershipAvailable: membershipResult.status === "fulfilled" || membershipResult.reason?.status === 404,
+            templatesAvailable: templatesResult.status === "fulfilled",
+        };
+    }
+
+    function membershipRecord(payload) {
+        if (!payload || typeof payload !== "object") return null;
+        const data = payload.data && typeof payload.data === "object" ? payload.data : null;
+        const list = payload.active_cards || payload.cards || payload.memberships || payload.assignments || payload.items || data?.active_cards || data?.cards || data?.memberships || data?.assignments || data?.items;
+        const listed = Array.isArray(list)
+            ? list.find(item => String(item?.status || "active").toLowerCase() === "active") || list[0]
+            : null;
+        const record = payload.membership || payload.active_membership || payload.membership_card || payload.card || payload.active_card || payload.assignment
+            || data?.membership || data?.active_membership || data?.membership_card || data?.card || data?.active_card || data?.assignment
+            || listed || data || payload;
+        if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+        const nested = record.assignment || record.card || record.membership;
+        const template = record.template || record.card_template || record.membership_template || nested?.template || nested?.card_template || payload.template || data?.template;
+        return {
+            ...(template && typeof template === "object" ? template : {}),
+            ...(nested && typeof nested === "object" && !Array.isArray(nested) ? nested : {}),
+            ...record,
+        };
+    }
+
+    function membershipBenefit(record) {
+        const raw = record.discount_value ?? record.discount_percent ?? record.discount_amount;
+        const value = Number(raw);
+        const type = String(record.discount_type || (record.discount_percent != null ? "percent" : "fixed")).toLowerCase();
+        if (raw != null && raw !== "" && Number.isFinite(value) && value > 0) {
+            return type.includes("percent") ? `${value}% OFF on all services` : `\u20B9${value.toLocaleString("en-IN")} OFF on all services`;
+        }
+        return "Exclusive Gold benefits";
+    }
+
+    function membershipSaleMarkup(templatesPayload) {
+        const templates = Array.isArray(templatesPayload?.templates) ? templatesPayload.templates : [];
+        const plan = templates[0];
+        if (!plan) return "";
+        const price = walletNumber(plan.price || 0);
+        const validity = Number(plan.validity_days || 0);
+        const benefit = membershipBenefit(plan);
+        const salesLine = "Start saving from your first booking.";
+        return `<article class="kwa-membership-card is-empty kwa-membership-sale">
+            <div class="kwa-membership-card-top"><span><i class="fas fa-crown"></i> Gold membership</span><b>Available</b></div>
+            <strong>${escapeHtml(plan.name || "Kwikkwash Gold")}</strong>
+            <p>${escapeHtml(salesLine)}</p>
+            <div class="kwa-membership-sale-line"><span><i class="fas fa-indian-rupee-sign"></i> ${price}</span><span><i class="fas fa-gift"></i> ${escapeHtml(benefit)}</span>${validity ? `<span><i class="fas fa-calendar"></i> ${validity} days</span>` : ""}</div>
+            <button class="kwa-membership-apply" type="button" data-membership-template="${escapeHtml(plan.template_id)}">Apply on next booking <i class="fas fa-arrow-right"></i></button>
+        </article>`;
+    }
+
+    function membershipMarkup(payload, available, templatesPayload) {
+        if (!available) return "";
+        const root = membershipRecord(payload);
+        if (!root) {
+            return membershipSaleMarkup(templatesPayload);
+        }
+        const status = String(root.status || payload?.status || "").toLowerCase();
+        const inactive = payload?.active === false || root.active === false || ["inactive", "expired", "cancelled", "canceled"].includes(status);
+        const membershipName = root.card_name || root.membership_name || root.template_name || root.card_template_name || root.plan_name || root.name || payload?.card_name || payload?.membership_name || payload?.template_name;
+        const assignmentId = root.assignment_id || root.card_id || root.membership_id || root.id;
+        const explicitlyActive = payload?.active === true || payload?.has_active_card === true || payload?.has_active_membership === true || root.active === true || status === "active";
+        if (inactive || (!membershipName && !assignmentId && !explicitlyActive)) {
+            return membershipSaleMarkup(templatesPayload);
+        }
+        const expiry = root.valid_until || root.valid_to || root.expires_at || root.expiry || root.expiry_date || root.end_date || payload?.valid_until || payload?.expires_at;
+        const cardNumber = root.card_number || root.membership_number || assignmentId;
+        const benefit = membershipBenefit(root);
+        return `<article class="kwa-membership-card">
+            <div class="kwa-membership-card-watermark">KW</div>
+            <div class="kwa-membership-shine" aria-hidden="true"></div>
+            <div class="kwa-membership-card-top"><span><i class="fas fa-crown"></i> Kwikkwash Gold</span><b><i class="fas fa-circle-check"></i> Active</b></div>
+            <div class="kwa-membership-card-tech" aria-hidden="true"><span class="kwa-membership-chip"><i></i><i></i><i></i><i></i></span><i class="fas fa-wifi kwa-membership-contactless"></i></div>
+            <strong>${escapeHtml(membershipName || "Kwikkwash Membership")}</strong>
+            <p class="kwa-membership-benefit">${escapeHtml(benefit)}</p>
+            <div class="kwa-membership-card-foot"><span>${cardNumber ? `MEMBER •••• ${escapeHtml(String(cardNumber).replace(/[^a-zA-Z0-9]/g, "").slice(-4))}` : "DIGITAL MEMBER"}</span><span>${expiry ? `VALID ${escapeHtml(walletDate(expiry))}` : "ACTIVE MEMBER"}</span></div>
+        </article>`;
+    }
+
+    function referralMarkup(referral) {
+        if (!referral?.enabled || !referral?.referral_link || !referral?.referral_code) return "";
+        const firstReferrer = walletNumber(referral.first_booking?.referrer_coins);
+        const firstFriend = walletNumber(referral.first_booking?.referred_coins);
+        const repeatReferrer = walletNumber(referral.repeat_booking?.referrer_coins);
+        const repeatFriend = walletNumber(referral.repeat_booking?.referred_coins);
+        const walletCap = walletNumber(referral.wallet_cap);
+        const validityDays = Math.max(0, Number(referral.coin_validity_days || 0));
+        const templateValues = {
+            code: referral.referral_code,
+            first_referrer_coins: firstReferrer,
+            first_referred_coins: firstFriend,
+            repeat_referrer_coins: repeatReferrer,
+            repeat_referred_coins: repeatFriend,
+            wallet_cap: walletCap,
+            validity_days: validityDays,
+        };
+        const fillTemplate = (template, fallback) => String(template || fallback).replace(/\{([a-z_]+)\}/gi, (match, key) => (
+            Object.prototype.hasOwnProperty.call(templateValues, key) ? templateValues[key] : match
+        ));
+        const heading = fillTemplate(referral.customer_heading, "Invite friends. Both earn coins.");
+        const description = fillTemplate(referral.customer_description, "Your friend must open your referral link before each booking. Rewards are added only after that eligible service is completed.");
+        const shareText = fillTemplate(referral.share_message, "Join Kwikkwash with my referral link. On your first completed service I earn {first_referrer_coins} coins and you earn {first_referred_coins} coins.");
+        return `<details class="kwa-referral-hero">
+            <div class="kwa-referral-hero-shine" aria-hidden="true"></div>
+            <summary class="kwa-referral-hero-head">
+                <span class="kwa-referral-hero-icon"><i class="fas fa-gift"></i></span>
+                <span><small>REFER &amp; EARN</small><strong>${escapeHtml(heading)}</strong><em>First service: you +${firstReferrer} · friend +${firstFriend}</em></span>
+                <i class="fas fa-chevron-down kwa-referral-chevron" aria-hidden="true"></i>
+            </summary>
+            <div class="kwa-referral-body">
+                <p class="kwa-referral-intro">${escapeHtml(description)}</p>
+                <div class="kwa-referral-reward-grid">
+                    <article><span>Friend's first service</span><strong>You <b>+${firstReferrer}</b></strong><strong>Friend <b>+${firstFriend}</b></strong></article>
+                    <article><span>Later referred service</span><strong>You <b>+${repeatReferrer}</b></strong><strong>Friend <b>+${repeatFriend}</b></strong></article>
+                </div>
+                <ol class="kwa-referral-steps">
+                    <li><b>1</b><span>Share your link</span></li>
+                    <li><b>2</b><span>Friend opens it, books and completes service</span></li>
+                    <li><b>3</b><span>Coins reach both wallets</span></li>
+                </ol>
+                <div class="kwa-referral-meta"><span><i class="fas fa-wallet"></i> Wallet reward cap: ${walletCap} coins</span>${validityDays ? `<span><i class="fas fa-hourglass-half"></i> Coins valid for ${validityDays} days</span>` : ""}</div>
+                <button class="kwa-referral-primary" type="button" data-referral-share data-referral-link="${escapeHtml(referral.referral_link)}" data-referral-text="${escapeHtml(shareText)}"><i class="fas fa-share-nodes"></i> Invite &amp; earn coins</button>
+            </div>
+        </details>`;
+    }
+
+    function walletMarkup(walletData) {
+        const wallet = unwrapWalletPayload(walletData.wallet, "wallet");
+        const settings = unwrapWalletPayload(walletData.settings, "settings");
+        const balance = wallet.balance ?? wallet.current_balance ?? wallet.coin_balance ?? wallet.available_balance ?? 0;
+        const lifetimeEarned = wallet.lifetime_earned ?? wallet.total_earned ?? wallet.earned;
+        const rate = walletValue(settings.coin_to_rupee_rate ?? settings.coin_value ?? 0);
+        const transactionRoot = unwrapWalletPayload(walletData.transactions, "transactions");
+        const transactions = Array.isArray(walletData.transactions?.transactions)
+            ? walletData.transactions.transactions
+            : Array.isArray(walletData.transactions?.items)
+                ? walletData.transactions.items
+                : Array.isArray(walletData.transactions?.data)
+                    ? walletData.transactions.data
+                    : Array.isArray(transactionRoot)
+                        ? transactionRoot
+                        : [];
+        if (!walletData.walletAvailable) {
+            return `<section class="kwa-account-section kwa-wallet-section"><h3>My wallet</h3><div class="kwa-wallet-unavailable"><i class="fas fa-wallet"></i><span><strong>Wallet is temporarily unavailable</strong><small>Your account and bookings are still safe. Please try again shortly.</small></span></div></section>`;
+        }
+        const valueNote = rate > 0 ? `1 Kwikk Coin = ₹${walletNumber(rate)}` : "Use eligible coins at checkout";
+        const transactionRows = transactions.slice(0, 3).map(transaction => {
+            const type = String(transaction.type || transaction.transaction_type || transaction.kind || "").toLowerCase();
+            const amount = walletValue(transaction.amount ?? transaction.coins ?? transaction.value);
+            const isDebit = ["debit", "redeem", "redeemed", "spent", "deducted", "used"].some(word => type.includes(word));
+            const source = String(transaction.source || "").trim();
+            const sourceLabel = source && source.toLowerCase() !== "manual"
+                ? source.replace(/[_-]+/g, " ").replace(/\b\w/g, character => character.toUpperCase())
+                : "Wallet adjustment";
+            const label = transaction.title || transaction.description || (isDebit ? "Coins used" : "Coins added");
+            const date = transaction.created_at || transaction.created_on || transaction.date || transaction.timestamp;
+            return `<li><span class="kwa-wallet-transaction-icon ${isDebit ? "is-debit" : ""}"><i class="fas fa-${isDebit ? "minus" : "plus"}"></i></span><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(sourceLabel)} · ${escapeHtml(walletDate(date))}</small></span><b class="${isDebit ? "is-debit" : ""}">${isDebit ? "−" : "+"}${walletNumber(amount)}</b></li>`;
+        }).join("");
+        const membershipHtml = membershipMarkup(walletData.membership, walletData.membershipAvailable, walletData.membershipTemplates);
+        return `<details class="kwa-account-section kwa-wallet-section" id="kwaWalletSection">
+            <summary class="kwa-wallet-summary">
+                <span class="kwa-wallet-summary-icon"><i class="fas fa-wallet"></i></span>
+                <span class="kwa-wallet-summary-copy"><small>My wallet</small><strong>${walletNumber(balance)} <em>coins</em></strong></span>
+                <span class="kwa-wallet-summary-action">View <i class="fas fa-chevron-down"></i></span>
+            </summary>
+            <div class="kwa-wallet-details">
+                <div class="kwa-wallet-overview">
+                    <div><span class="kwa-wallet-label"><i class="fas fa-wallet"></i> Kwikk Coins</span><strong>${walletNumber(balance)}</strong><small>${escapeHtml(valueNote)}</small></div>
+                    <div class="kwa-wallet-coin-motion" aria-hidden="true"><i></i><i></i><i></i></div>
+                    ${lifetimeEarned !== undefined && lifetimeEarned !== null ? `<p><i class="fas fa-arrow-trend-up"></i> ${walletNumber(lifetimeEarned)} earned so far</p>` : ""}
+                </div>
+                ${membershipHtml ? `<div class="kwa-wallet-membership-grid">${membershipHtml}</div>` : ""}
+                <details class="kwa-wallet-activity">
+                    <summary><span><i class="fas fa-clock-rotate-left"></i> Recent wallet activity</span><b>${transactions.length}<i class="fas fa-chevron-down"></i></b></summary>
+                    <div class="kwa-wallet-activity-body">${transactionRows ? `<ul>${transactionRows}</ul>` : `<p class="kwa-empty">Your coin earnings and redemptions will appear here.</p>`}</div>
+                </details>
+            </div>
+        </details>`;
+    }
+
     async function renderAccount() {
         drawerBody().innerHTML = `<div class="kwa-account-loading"><i class="fas fa-spinner fa-spin"></i> Loading your account...</div>`;
         openDrawer();
@@ -924,11 +1474,15 @@
         if (!state.user) return renderGuestMenu();
         let bookings = [];
         let offers = [];
+        let walletData = { walletAvailable: false, membershipAvailable: false };
         try {
             const [bookingResponse, offerResponse] = await Promise.all([authFetch("/bookings"), authFetch("/offers")]);
             bookings = (await bookingResponse.json()).bookings || [];
             offers = (await offerResponse.json()).offers || [];
         } catch (error) { /* profile remains available */ }
+        try {
+            walletData = await loadWalletMembership();
+        } catch (error) { /* wallet area has its own graceful fallback */ }
         const defaultAddress = state.user.addresses?.find(item => item.is_default);
         const readinessConsents = Array.isArray(state.user.service_requirement_consents)
             ? state.user.service_requirement_consents
@@ -939,22 +1493,30 @@
             .join(" · ");
         let visibleBookingCount = Math.min(BOOKING_BATCH_SIZE, bookings.length);
         drawerBody().innerHTML = `
-            <section class="kwa-profile-badge">
-                <div class="kwa-profile-badge-glow"></div>
-                <div class="kwa-avatar kwa-profile-badge-avatar">${avatarContent()}<span class="kwa-profile-online" aria-label="Active account"></span></div>
-                <div class="kwa-profile-badge-copy">
-                    <span class="kwa-eyebrow">KWIKKWASH MEMBER</span>
-                    <h2>${escapeHtml(state.user.name || "Your account")}</h2>
-                    <p><i class="fas fa-circle-check"></i> ${state.user.phone_verified ? "Verified mobile" : "Account active"}</p>
-                </div>
+            <section class="kwa-profile-block">
+                <details class="kwa-profile-details">
+                    <summary class="kwa-profile-badge">
+                        <div class="kwa-profile-badge-glow"></div>
+                        <div class="kwa-avatar kwa-profile-badge-avatar">${avatarContent()}<span class="kwa-profile-online" aria-label="Active account"></span></div>
+                        <div class="kwa-profile-badge-copy">
+                            <span class="kwa-eyebrow">KWIKKWASH MEMBER</span>
+                            <h2>${escapeHtml(state.user.name || "Your account")}</h2>
+                            <p><i class="fas fa-circle-check"></i> ${state.user.phone_verified ? "Verified mobile" : "Account active"} <span>· Tap for details</span></p>
+                        </div>
+                        <i class="fas fa-chevron-down kwa-profile-chevron" aria-hidden="true"></i>
+                    </summary>
+                    <div class="kwa-profile-summary">
+                        <div><i class="fas fa-mobile-screen"></i><span><small>Mobile</small><strong>${escapeHtml(state.user.phone || "Not added")}</strong></span></div>
+                        <div><i class="fas fa-car-side"></i><span><small>Saved selection</small><strong>${escapeHtml(preferenceLabel || "Choose city and vehicle")}</strong></span></div>
+                        <div><i class="fas fa-location-dot"></i><span><small>Address</small><strong>${escapeHtml(defaultAddress?.address || "Add your address")}</strong></span></div>
+                        <div><i class="fas fa-handshake-angle"></i><span><small>Service readiness</small><strong>${escapeHtml(readinessConsents.length ? readinessConsents.join(" · ") : "Confirm during service selection")}</strong></span></div>
+                    </div>
+                </details>
                 <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>
             </section>
-            <div class="kwa-profile-summary">
-                <div><i class="fas fa-mobile-screen"></i><span><small>Mobile</small><strong>${escapeHtml(state.user.phone || "Not added")}</strong></span></div>
-                <div><i class="fas fa-car-side"></i><span><small>Saved selection</small><strong>${escapeHtml(preferenceLabel || "Choose city and vehicle")}</strong></span></div>
-                <div><i class="fas fa-location-dot"></i><span><small>Address</small><strong>${escapeHtml(defaultAddress?.address || "Add your address")}</strong></span></div>
-                <div><i class="fas fa-handshake-angle"></i><span><small>Service readiness</small><strong>${escapeHtml(readinessConsents.length ? readinessConsents.join(" · ") : "Confirm during service selection")}</strong></span></div>
-            </div>
+            ${referralMarkup(walletData.referral)}
+            ${walletMarkup(walletData)}
+            ${notificationMarkup()}
             <section class="kwa-account-section">
                 <h3>Previous bookings <span>${bookings.length}</span></h3>
                 <div id="kwaBookingList" class="kwa-booking-list" aria-live="polite">
@@ -970,22 +1532,54 @@
                     </div>
                 ` : ""}
             </section>
-            <section class="kwa-account-section">
+            <section class="kwa-account-section kwa-offers-section">
                 <h3>Exclusive offers <span>${offers.length}</span></h3>
-                ${offers.length ? offers.map(offer => `<a class="kwa-offer" href="${PRODUCT_URL}"><span><strong>${escapeHtml(offer.title)}</strong><p>${escapeHtml(offer.description || "")}</p>${offer.code ? `<code>${escapeHtml(offer.code)}</code>` : ""}</span><i class="fas fa-arrow-right"></i></a>`).join("") : `<p class="kwa-empty">Fresh offers will appear here when available.</p>`}
+                ${offers.length ? offerCardsMarkup(offers) : `<p class="kwa-empty">Fresh offers will appear here when available.</p>`}
             </section>
             <nav class="kwa-menu-links kwa-member-links" aria-label="Account links">
                 <a href="${PRODUCT_URL}"><i class="fas fa-calendar-check"></i><span><strong>Book a service</strong><small>Choose a service and slot</small></span><i class="fas fa-chevron-right"></i></a>
                 <a href="https://vbo.co.in/kwikkwash/teamlogin/"><i class="fas fa-briefcase"></i><span><strong>Corporate login</strong><small>Team access</small></span><i class="fas fa-chevron-right"></i></a>
             </nav>
             <div class="kwa-logout-row">
-                <button id="kwaLogout" type="button">Logout</button>
-                <button id="kwaLogoutAll" type="button">Logout all devices</button>
+                <button id="kwaLogout" type="button"><i class="fas fa-arrow-right-from-bracket"></i><span><strong>Logout</strong><small>This device only</small></span></button>
+                <button id="kwaLogoutAll" type="button"><i class="fas fa-shield-halved"></i><span><strong>Logout everywhere</strong><small>End all sessions</small></span></button>
             </div>
             <button id="kwaDeleteAccount" class="kwa-delete-account" type="button"><i class="fas fa-trash-can"></i> Delete account</button>
         `;
         document.getElementById("kwaEditProfile").addEventListener("click", () => {
             renderProfileCompletion({ inDrawer: true });
+        });
+        document.getElementById("kwaNotificationToggle")?.addEventListener("click", toggleNotifications);
+        inspectNotificationState();
+        document.querySelector("[data-membership-template]")?.addEventListener("click", event => {
+            const templateId = event.currentTarget.dataset.membershipTemplate;
+            if (!templateId) return;
+            localStorage.setItem(MEMBERSHIP_INTENT_KEY, templateId);
+            window.dispatchEvent(new CustomEvent("kwikkwash:membership-intent", { detail: { templateId } }));
+            if (IS_HOME_PAGE) {
+                window.location.href = PRODUCT_URL;
+                return;
+            }
+            closeDrawer();
+            if (typeof window.showToast === "function") window.showToast("Gold membership selected for your next booking");
+        });
+        document.querySelector("[data-referral-share]")?.addEventListener("click", async event => {
+            const link = event.currentTarget.dataset.referralLink;
+            if (!link) return;
+            const shareData = {
+                title: "Kwikkwash Referral Coins",
+                text: event.currentTarget.dataset.referralText || "Book Kwikkwash from my link. After your completed service, we both earn Kwikk Coins.",
+                url: link,
+            };
+            try {
+                if (navigator.share) await navigator.share(shareData);
+                else {
+                    await navigator.clipboard.writeText(`${shareData.text} ${link}`);
+                    if (typeof window.showToast === "function") window.showToast("Referral link copied");
+                }
+            } catch (error) {
+                if (error?.name !== "AbortError" && typeof window.showToast === "function") window.showToast("Could not share referral link");
+            }
         });
         const bookingList = document.getElementById("kwaBookingList");
         const bookingCount = document.getElementById("kwaBookingCount");
@@ -1324,7 +1918,7 @@
 
     async function requireBookingIdentity(phone) {
         const requestedPhone = String(phone || "").replace(/\D/g, "").slice(-10);
-        const currentUser = await loadMe();
+        const currentUser = await loadMe(); if (!currentUser && (state.accessToken || state.refreshToken)) { if (typeof window.showToast === "function") window.showToast("Could not verify your account. Check your connection and retry."); return null; }
         const verifiedPhone = String(currentUser?.phone || "").replace(/\D/g, "").slice(-10);
         const sameVerifiedMobile = Boolean(
             currentUser?.phone_verified &&
@@ -1351,6 +1945,7 @@
 
     async function init() {
         try {
+            captureReferralCode();
             injectUi();
             updateAccountButton();
             await loadMe();
@@ -1369,6 +1964,7 @@
     }
 
     window.KwikkwashAuth = {
+        renderBookingMembershipCard: payload => membershipMarkup(payload, true, null),
         init,
         authFetch,
         getUser: () => state.user,
@@ -1389,6 +1985,16 @@
         openProfile: renderAccount,
         requireBookingIdentity,
         syncBookingFields,
+        getMembershipIntent: () => localStorage.getItem(MEMBERSHIP_INTENT_KEY) || "",
+        clearMembershipIntent: () => localStorage.removeItem(MEMBERSHIP_INTENT_KEY),
+        getPendingReferralCode: () => localStorage.getItem(REFERRAL_CODE_KEY) || "",
+        clearPendingReferralCode: () => {
+            localStorage.removeItem(REFERRAL_CODE_KEY);
+            state.referralClaimCode = "";
+        },
+        getNotificationStatus: inspectNotificationState,
+        enableNotifications,
+        disableNotifications,
     };
 
     document.addEventListener("DOMContentLoaded", init);
