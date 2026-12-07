@@ -1,4 +1,4 @@
-const CACHE_NAME = "kwikkwash-v18-proclean-smart";
+const CACHE_NAME = "kwikkwash-v22-proclean-smart";
 const SCOPE_URL = new URL(self.registration.scope);
 const BASE_PATH = SCOPE_URL.pathname.endsWith("/") ? SCOPE_URL.pathname : `${SCOPE_URL.pathname}/`;
 const assetUrl = path => new URL(String(path || "").replace(/^\/+/, ""), SCOPE_URL).href;
@@ -41,9 +41,10 @@ self.addEventListener("fetch", event => {
 
   event.respondWith(
     caches.match(request, { cacheName: CACHE_NAME }).then(cached => cached || fetch(request).then(response => {
-      if (response.ok && response.type === "basic") {
+      // Cache API cannot store byte-range (206) responses used by media files.
+      if (response.ok && response.status === 200 && response.type === "basic") {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
       }
       return response;
     }))

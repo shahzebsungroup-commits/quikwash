@@ -113,6 +113,15 @@
         return fallback;
     }
 
+    function friendlyAuthError(error, fallback = "Verification service is temporarily unavailable. Please try again shortly.") {
+        const message = String(error?.message || "").trim();
+        if (/wallet|balance|billing|quota|expired/i.test(message)) return fallback;
+        if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+            return fallback;
+        }
+        return message || fallback;
+    }
+
     function storeTokens(data) {
         if (data?.access_token) {
             state.accessToken = data.access_token;
@@ -427,9 +436,13 @@
     }
 
     function closeDrawer(cancelBookingFlow = false) {
-        document.getElementById("kwaAccountDrawer")?.classList.remove("is-open");
+        const drawer = document.getElementById("kwaAccountDrawer");
+        if (drawer?.contains(document.activeElement)) {
+            document.getElementById("kwaAccountButton")?.focus({ preventScroll: true });
+        }
+        drawer?.classList.remove("is-open");
         document.getElementById("kwaDrawerBackdrop")?.classList.remove("is-open");
-        document.getElementById("kwaAccountDrawer")?.setAttribute("aria-hidden", "true");
+        drawer?.setAttribute("aria-hidden", "true");
         document.getElementById("kwaAccountButton")?.setAttribute("aria-expanded", "false");
         document.body.classList.remove("kwa-drawer-open");
         if (cancelBookingFlow && state.bookingResolver && !(state.user?.phone_verified && state.user?.name)) {
@@ -650,6 +663,9 @@
         const identifierInput = document.getElementById("kwaIdentifier");
         const identifier = identifierInput.value.trim();
         const channel = document.querySelector('input[name="kwaChannel"]:checked')?.value;
+        const unavailableMessage = channel === "whatsapp"
+            ? "WhatsApp verification is temporarily unavailable. Please choose Text message (SMS)."
+            : "Text message verification is temporarily unavailable. Please try again shortly.";
         if (!identifierInput.checkValidity()) {
             identifierInput.reportValidity();
             return;
@@ -671,11 +687,16 @@
                 body: JSON.stringify({ identifier, channel }),
             });
             const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(apiMessage(data, "Code could not be sent"));
+            if (!response.ok) {
+                const message = response.status >= 500
+                    ? unavailableMessage
+                    : apiMessage(data, "Code could not be sent");
+                throw new Error(message);
+            }
             state.challenge = { ...data, identifier, channel };
             renderOtp();
         } catch (error) {
-            setInlineMessage(error.message);
+            setInlineMessage(friendlyAuthError(error, unavailableMessage));
         } finally {
             state.otpRequesting = false;
             if (identifierInput.isConnected) {
