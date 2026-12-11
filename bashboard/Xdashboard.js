@@ -11,7 +11,7 @@ function to24Hour(time12h) {
 
 class Dashboard {
     constructor() {
-        this.apiBaseUrl = 'https://app.vbo.co.in';
+        this.apiBaseUrl = 'https://app4.vbo.co.in';
         this.currentPage = 'dashboard';
         
         // SINGLE SOURCE OF TRUTH

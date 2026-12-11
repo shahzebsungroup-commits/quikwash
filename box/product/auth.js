@@ -1,7 +1,7 @@
 (function () {
     "use strict";
 
-    const API_ROOT = "https://app.vbo.co.in/kwikkwash/customer";
+    const API_ROOT = "https://app4.vbo.co.in/kwikkwash/customer";
     const ACCESS_KEY = "kwikkwash_customer_access";
     const REFRESH_KEY = "kwikkwash_customer_refresh";
     const PROMPT_KEY = "kwikkwash_auth_prompt_dismissed_until";

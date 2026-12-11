@@ -1,4 +1,4 @@
-const BASE_URL = "https://app.vbo.co.in";
+const BASE_URL = "https://app4.vbo.co.in";
 
 const citySelect = document.getElementById("citySelect");
 const daySelect = document.getElementById("daySelect");

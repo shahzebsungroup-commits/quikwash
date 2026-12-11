@@ -1,4 +1,4 @@
-const CACHE_NAME = "kwikkwash-v22-proclean-smart";
+const CACHE_NAME = "kwikkwash-v23-proclean-smart";
 const SCOPE_URL = new URL(self.registration.scope);
 const BASE_PATH = SCOPE_URL.pathname.endsWith("/") ? SCOPE_URL.pathname : `${SCOPE_URL.pathname}/`;
 const assetUrl = path => new URL(String(path || "").replace(/^\/+/, ""), SCOPE_URL).href;
