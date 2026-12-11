@@ -1,5 +1,5 @@
 ﻿const CONFIG = {
-    API_BASE: "https://app.vbo.co.in",
+    API_BASE: "https://app4.vbo.co.in",
     EMPLOYEE_CODE: "004",
     GST_RATE: 18,
     UPI_ID: "6395962806@okbizaxis",

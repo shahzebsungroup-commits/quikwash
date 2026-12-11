@@ -1,5 +1,5 @@
 // ==================== CONFIG ====================
-const BASE_URL = 'https://app.vbo.co.in';
+const BASE_URL = 'https://app4.vbo.co.in';
 const BRANCH_CITY = 'Rampur';
 const BRANCH_CITY_QUERY = encodeURIComponent(BRANCH_CITY);
 const READ_ONLY = false;
