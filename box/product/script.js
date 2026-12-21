@@ -3928,12 +3928,87 @@ async function loadBookingAddons() {
 
 let checkoutAddonVisibleCount = 3;
 
+function kwaQuoteMoney(value) {
+    return "₹" + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function kwaPriceSummaryMarkup(quote, preview = false) {
+    const amount = Number(quote?.original_total);
+    const payable = Number(quote?.payable_total);
+    if (quote?.payable_total == null || quote?.payable_total === "" || !Number.isFinite(payable) || payable < 0) {
+        return '<p class="kwa-quote-status">Price will be verified before confirmation.</p>';
+    }
+    const row = (name, value, sign = "", detail = "", color = "") => '<div class="kwa-price-row '+color+'"><span>'+escapeBookingMarkup(name)+(detail ? '<small>'+escapeBookingMarkup(detail)+'</small>' : '')+'</span><b>'+sign+kwaQuoteMoney(value)+'</b></div>';
+    const added = Array.isArray(quote.addons) ? quote.addons.map(item => item.addon_service || "").filter(Boolean).join(" · ") : "";
+    const discounts = [["Gold savings", quote.membership_discount], [String(quote.offer_code || "Offer discount"), quote.offer_discount], ["Kwikk Coins" + (Number(quote.wallet_coins_used) > 0 ? " (" + Number(quote.wallet_coins_used).toLocaleString("en-IN",{maximumFractionDigits:2}) + " coins)" : ""), quote.coin_discount]];
+    return '<div class="kwa-price-summary"><div class="kwa-price-heading"><strong>Price breakdown</strong>'+(preview ? '<small>Current quote</small>' : '')+'</div><div class="kwa-price-lines">'+
+        (quote?.original_total != null && quote.original_total !== "" && Number.isFinite(amount) && amount >= 0 ? row("Services", amount) : '<p class="kwa-quote-status">Service breakdown unavailable</p>')+
+        (Number(quote.addons_total) > 0 || added ? row("Add-ons", Number(quote.addons_total || 0), "+", added) : "")+
+        (Number(quote.membership_price) > 0 ? row("Gold membership", Number(quote.membership_price), "+") : "")+
+        discounts.filter(([,value]) => Number.isFinite(Number(value)) && Number(value) > 0).map(([name,value]) => row(name, Number(value), "−", "", "is-saving")).join("")+
+        '</div><div class="kwa-price-total"><span>'+(preview ? "Current payable" : "Final payable")+'</span><strong>'+kwaQuoteMoney(payable)+'</strong></div></div>';
+}
+
+function kwaEnhancePriceSlot() {
+    return '<div class="kwa-enhance-price" data-kwa-price-preview aria-live="polite"><p class="kwa-quote-status">Checking price…</p></div>';
+}
+
+// Debounced non-committing quote preview. Final confirmation obtains a fresh quote.
+function kwaBindPricePreview(popup, initialQuote) {
+    const target = popup.querySelector("[data-kwa-price-preview]");
+    if (!target) return;
+    let revision = 0;
+    let timer;
+    const goldSelected = () => Boolean(popup.querySelector("#kwaChooseGold")?.checked);
+    const selectionKey = () => JSON.stringify([goldSelected(), checkoutUseCoins, Array.from(checkoutAddonSelectedIds).sort(), getBookingAddonContext().eligibilityKey]);
+    function show(quote, enabled) {
+        if (!isBookingMembershipQuoteValid(quote, enabled)) throw new Error("Quote selection changed");
+        target.innerHTML = kwaPriceSummaryMarkup(quote, true);
+        const saving = popup.querySelector("[data-kwa-gold-saving]");
+        if (saving && enabled) saving.textContent = Number(quote.membership_discount) > 0 ? "Gold savings on this quote: " + kwaQuoteMoney(quote.membership_discount) : "No Gold discount applies to the current quote.";
+        const estimate = popup.querySelector("#kwaCoinsEstimate");
+        if (estimate && checkoutUseCoins) estimate.textContent = kwaQuoteMoney(quote.coin_discount || 0);
+        target.removeAttribute("aria-busy");
+    }
+    const refresh = () => {
+        const current = ++revision;
+        clearTimeout(timer);
+        if (!target.isConnected || !popup.classList.contains("show")) return;
+        const saving = popup.querySelector("[data-kwa-gold-saving]");
+        if (saving) saving.textContent = goldSelected() ? "Checking Gold savings…" : "Add Gold to check updated savings.";
+        target.setAttribute("aria-busy","true");
+        const heading = target.querySelector(".kwa-price-heading small");
+        if (heading) {
+            heading.textContent = "Updating…";
+        } else {
+            target.innerHTML = '<p class="kwa-quote-status"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Updating price…</p>';
+        }
+        timer = setTimeout(async () => {
+            if (!target.isConnected || !popup.classList.contains("show") || kwaBookingSubmissionInProgress) return;
+            const enabled = goldSelected();
+            const key = selectionKey();
+            try {
+                const quote = await fetchCheckoutQuote(enabled, false);
+                if (current !== revision || key !== selectionKey() || !target.isConnected || !popup.classList.contains("show")) return;
+                show(quote, enabled);
+            } catch (error) {
+                if (current !== revision || !target.isConnected || !popup.classList.contains("show")) return;
+                target.removeAttribute("aria-busy");
+                target.innerHTML = '<p class="kwa-quote-status">Could not refresh price. <button type="button" data-kwa-retry-price>Retry</button></p>';
+                target.querySelector("[data-kwa-retry-price]")?.addEventListener("click", refresh);
+            }
+        }, 240);
+    };
+    popup.onKwaRefreshPrice = refresh;
+    try { show(initialQuote, goldSelected()); } catch (_) { refresh(); }
+}
+
 function updateBookingAddonSummary(container) {
     const selected = checkoutAddonItems.filter(item => checkoutAddonSelectedIds.has(String(item.addon_id)));
     const total = selected.reduce((sum, item) => sum + Number(item.price || 0), 0);
     const count = container.querySelector("[data-kwa-addon-count]");
     const amount = container.querySelector("[data-kwa-addon-total]");
-    if (count) count.textContent = selected.length ? `${selected.length} selected` : "Optional";
+    if (count) count.textContent = selected.length ? `${selected.length} selected` : "Optional upgrades";
     if (amount) amount.textContent = `₹${total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
@@ -3950,16 +4025,17 @@ async function renderBookingAddons(popup, addonsTask = null) {
         const rows = visibleItems.map(item => {
             const id = String(item.addon_id);
             const checked = checkoutAddonSelectedIds.has(id);
-            return `<label class="kwa-addon-row ${checked ? "is-selected" : ""}"><input type="checkbox" data-kwa-addon-id="${escapeBookingMarkup(id)}" ${checked ? "checked" : ""}><span class="kwa-addon-check"><i class="fas fa-plus"></i></span><span class="kwa-addon-copy"><strong>${escapeBookingMarkup(item.addon_service)}</strong><small>${escapeBookingMarkup(item.short_benefit || "Optional ProClean upgrade")}</small></span><b>+₹${Number(item.price || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b></label>`;
+            return `<label class="kwa-addon-row ${checked ? "is-selected" : ""}"><input type="checkbox" data-kwa-addon-id="${escapeBookingMarkup(id)}" ${checked ? "checked" : ""}><span class="kwa-addon-copy"><strong>${escapeBookingMarkup(item.addon_service)}</strong>${item.short_benefit ? `<small>${escapeBookingMarkup(item.short_benefit)}</small>` : ""}</span><span class="kwa-addon-action"><b>+₹${Number(item.price || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b><span class="kwa-addon-check"><span class="kwa-addon-add"><i class="fas fa-plus" aria-hidden="true"></i> Add</span><span class="kwa-addon-added"><i class="fas fa-check" aria-hidden="true"></i> Added</span></span></span></label>`;
         }).join("");
         const hasMore = checkoutAddonItems.length > initialCount;
-        container.innerHTML = `<section class="kwa-booking-addons"><header><span><i class="fas fa-wand-magic-sparkles"></i><b>Upgrade your clean</b><small data-kwa-addon-count>Optional</small></span><strong data-kwa-addon-total>₹0</strong></header><div class="kwa-addon-list">${rows}</div>${hasMore ? `<button type="button" class="kwa-addon-more">${checkoutAddonsExpanded ? "Show less" : `View ${checkoutAddonItems.length - initialCount} more`}<i class="fas fa-chevron-${checkoutAddonsExpanded ? "up" : "down"}"></i></button>` : ""}</section>`;
+        container.innerHTML = `<section class="kwa-booking-addons"><header><span><i class="fas fa-wand-magic-sparkles"></i><b>Make your clean even better</b><small data-kwa-addon-count>Optional upgrades</small></span><strong data-kwa-addon-total>₹0</strong></header><div class="kwa-addon-list">${rows}</div>${hasMore ? `<button type="button" class="kwa-addon-more">${checkoutAddonsExpanded ? "Show less" : `View ${checkoutAddonItems.length - initialCount} more`}<i class="fas fa-chevron-${checkoutAddonsExpanded ? "up" : "down"}"></i></button>` : ""}</section>`;
         container.querySelectorAll("[data-kwa-addon-id]").forEach(input => input.addEventListener("change", event => {
             const id = String(event.currentTarget.dataset.kwaAddonId || ""); if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { event.currentTarget.checked = checkoutAddonSelectedIds.has(id); return; } if (event.currentTarget.checked && !checkoutAddonSelectedIds.has(id) && checkoutAddonSelectedIds.size >= 20) { event.currentTarget.checked = false; showToast("You can select up to 20 add-ons."); return; }
             if (event.currentTarget.checked) checkoutAddonSelectedIds.add(id); else checkoutAddonSelectedIds.delete(id);
             event.currentTarget.closest(".kwa-addon-row")?.classList.toggle("is-selected", event.currentTarget.checked);
             checkoutQuote = null;
             updateBookingAddonSummary(container);
+            popup.onKwaRefreshPrice?.();
         }));
         container.querySelector(".kwa-addon-more")?.addEventListener("click", async () => {
             if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return; checkoutAddonsExpanded = !checkoutAddonsExpanded;
@@ -3988,11 +4064,12 @@ async function showExistingGoldPopup(base, addonsTask) {
         } catch (error) { console.warn("Membership details unavailable", error); }
         if (!card) card = renderCard({card:{assignment_id:base.membership_assignment_id,name:base.membership_name,status:"active",benefits:"Exclusive Gold benefits"}});
     }
-    const saving = Number(base.membership_discount || 0);
-    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3>Enhance Your Booking</h3><span aria-hidden="true"></span></div><div class="confirm-body">${card}${saving > 0 ? `<div class="confirm-wallet-note" style="display:flex;align-items:center;justify-content:space-between;gap:.6rem"><span><i class="fas fa-check-circle"></i> Membership benefit applied.</span><strong style="font-size:1.1rem;white-space:nowrap">-&#8377;${saving.toFixed(2)}</strong></div>` : ""}${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions"><button type="button" class="confirm-btn confirm" id="kwaContinueMember">Continue to Booking</button></div></div>`;
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3>Enhance Your Booking</h3><span aria-hidden="true"></span></div><div class="confirm-body">${card}${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueMember">Continue to Booking</button></div></div>`;
     popup.classList.add("show");
     await renderBookingAddons(popup, addonsTask);
-    bindBookingCoinsChoice(popup); popup.querySelector("#kwaContinueMember").addEventListener("click", async event => {
+    bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
+    popup.querySelector("#kwaContinueMember").addEventListener("click", async event => {
         if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
         const button = event.currentTarget;
         button.disabled = true;
@@ -4003,10 +4080,11 @@ async function showExistingGoldPopup(base, addonsTask) {
 
 async function showCoinsOnlyBookingPopup(base, addonsTask) {
     const popup = document.getElementById("bookingConfirmPopup");
-    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer"><i class="fas fa-arrow-left"></i></button><h3 style="font-size:1.05rem">Enhance Your Booking</h3><span></span></div><div class="confirm-body">${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions"><button type="button" class="confirm-btn confirm" id="kwaContinueCoins">Continue to Booking</button></div></div>`;
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer"><i class="fas fa-arrow-left"></i></button><h3 style="font-size:1.05rem">Enhance Your Booking</h3><span></span></div><div class="confirm-body">${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueCoins">Continue to Booking</button></div></div>`;
     popup.classList.add("show");
     await renderBookingAddons(popup, addonsTask);
     bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
     popup.querySelector("#kwaContinueCoins").addEventListener("click", async event => {
         if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
         const button = event.currentTarget; button.disabled = true;
@@ -4016,15 +4094,16 @@ async function showCoinsOnlyBookingPopup(base, addonsTask) {
 }
 function renderBookingCoinsChoice(base) {
     const discount = Number(base?.coin_discount ?? NaN);
-    return `<label style="display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.4rem .65rem;margin:.35rem 0;border:1px solid rgba(212,175,55,.28);border-radius:10px;cursor:pointer"><input type="checkbox" id="kwaUseCoins" ${checkoutUseCoins ? "checked" : ""} style="width:19px;height:19px;flex-shrink:0;accent-color:#e8b944"><span style="flex:1;font-size:.85rem;font-weight:600">Use my Kwikk Coins<small id="kwaCoinsNote" style="display:block;font-size:.72rem;font-weight:400;opacity:.75">${checkoutUseCoins ? "Apply eligible coins" : "Save coins for later"}</small></span><strong id="kwaCoinsEstimate" data-known="${checkoutUseCoins && Number.isFinite(discount) && discount >= 0 ? "yes" : "no"}" style="color:#e8b944;font-size:.85rem;text-decoration:${checkoutUseCoins ? "none" : "line-through"};opacity:${checkoutUseCoins ? "1" : ".5"}" title="Current quote estimate">${checkoutUseCoins && Number.isFinite(discount) && discount >= 0 ? "\u20B9" + discount.toLocaleString("en-IN") : "..."}</strong></label>`;
+    return `<label style="display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.4rem .65rem;margin:.35rem 0;border:1px solid rgba(212,175,55,.28);border-radius:10px;cursor:pointer"><input type="checkbox" id="kwaUseCoins" ${checkoutUseCoins ? "checked" : ""} style="width:19px;height:19px;flex-shrink:0;accent-color:#e8b944"><span style="flex:1;font-size:.85rem;font-weight:600">Use my Kwikk Coins<small id="kwaCoinsNote" style="display:block;font-size:.72rem;font-weight:400;opacity:.75">${checkoutUseCoins ? "Apply eligible coins" : "Save coins for later"}</small></span><strong id="kwaCoinsEstimate" data-known="${checkoutUseCoins && Number.isFinite(discount) && discount >= 0 ? "yes" : "no"}" style="color:#e8b944;font-size:.85rem;text-decoration:${checkoutUseCoins ? "none" : "line-through"};opacity:${checkoutUseCoins ? "1" : ".5"}" title="Current quote estimate">${checkoutUseCoins ? (Number.isFinite(discount) && discount >= 0 ? "\u20B9" + discount.toLocaleString("en-IN") : "…") : "Off"}</strong></label>`;
 }
 function bindBookingCoinsChoice(popup) {
-    const input = popup.querySelector("#kwaUseCoins"); const amount = popup.querySelector("#kwaCoinsEstimate"); if (amount?.dataset.known === "no") { fetchCheckoutQuote(false,false,true).then(q => { const n = Number(q.coin_discount ?? NaN); if (amount.isConnected) amount.textContent = Number.isFinite(n) && n >= 0 ? "\u20B9" + n.toLocaleString("en-IN") : "--"; }).catch(() => { if (amount.isConnected) amount.textContent = "--"; }); }
+    const input = popup.querySelector("#kwaUseCoins");
     input?.addEventListener("change", () => {
         if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { input.checked = checkoutUseCoins; return; }
         checkoutUseCoins = input.checked; checkoutQuote = null;
         popup.querySelector("#kwaCoinsNote").textContent = checkoutUseCoins ? "Apply eligible coins" : "Save coins for later";
-        const estimate = popup.querySelector("#kwaCoinsEstimate"); if (estimate) { estimate.style.textDecoration = checkoutUseCoins ? "none" : "line-through"; estimate.style.opacity = checkoutUseCoins ? "1" : ".5"; }
+        const estimate = popup.querySelector("#kwaCoinsEstimate"); if (estimate) { estimate.style.textDecoration = checkoutUseCoins ? "none" : "line-through"; estimate.style.opacity = checkoutUseCoins ? "1" : ".5"; estimate.textContent = checkoutUseCoins ? "…" : "Off"; }
+        popup.onKwaRefreshPrice?.();
     });
 }
 async function showEnhanceBookingPopup(base, addonsTask) {
@@ -4039,27 +4118,43 @@ async function showEnhanceBookingPopup(base, addonsTask) {
     const value = Number(plan.discount_value ?? plan.discount_percent ?? plan.discount_amount ?? 0);
     const percent = String(plan.discount_type || "").toLowerCase().includes("percent") || plan.discount_percent != null;
     const benefit = value > 0 ? `${percent ? value + "%" : "&#8377;" + value} OFF on ALL SERVICES` : "Exclusive savings on ALL SERVICES";
-    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3 style="font-size:1.05rem;line-height:1.3">Enhance Your Booking</h3><span aria-hidden="true"></span></div><div class="confirm-body"><div class="confirm-membership-choice kwa-enhance-card kwa-gold-compact-offer" style="padding:.65rem;gap:.2rem;margin-bottom:.35rem"><div style="color:var(--primary);font-size:.85rem;font-weight:800;letter-spacing:.05em"><i class="fas fa-crown"></i> KWIKKWASH GOLD</div><h3 class="kwa-enhance-benefit" style="font-size:clamp(1.5rem,6vw,1.9rem);margin:.3rem 0 .1rem">${value > 0 ? (percent ? value + "%" : "&#8377;" + value) + " OFF" : "Exclusive savings"}</h3><strong style="font-size:.95rem;color:var(--text-primary)">ON ALL SERVICES</strong><div class="confirm-detail-row" style="margin-top:.4rem;border-top:1px solid var(--border-gold);padding:.4rem 0"><span><strong style="font-size:1.35rem;color:var(--text-primary)">&#8377;${Number(plan.price || 0).toLocaleString("en-IN")}</strong><small style="display:block;color:var(--text-muted);font-size:.75rem">One-time fee</small></span>${days > 0 ? `<strong class="confirm-value">${days} days</strong>` : ""}</div>${canAdd && saving > 0 ? `<div style="display:flex;align-items:center;gap:.5rem;color:#8cffb0;font-size:.82rem;font-weight:600;margin-top:.25rem"><i class="fas fa-check-circle"></i><span>Save &#8377;${saving.toLocaleString("en-IN")} on this booking itself.</span></div>` : ""}${!canAdd ? `<p class="confirm-membership-pitch">Gold pricing is currently unavailable.</p>` : ""}</div>${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions">${canAdd ? `<button type="button" class="confirm-btn confirm" id="kwaAddGold">Get Gold &amp; Start Saving</button>` : ""}<button type="button" class="confirm-btn cancel" id="kwaSkipGold">Continue without Gold</button></div></div>`;
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3>Enhance Your Booking</h3><span aria-hidden="true"></span></div>
+        <div class="confirm-body">
+            <label class="kwa-gold-offer ${canAdd ? "" : "is-unavailable"}">
+                <input type="checkbox" id="kwaChooseGold" ${canAdd ? "" : "disabled"}>
+                <span class="kwa-gold-offer-main"><small><i class="fas fa-crown"></i> KWIKKWASH GOLD</small><strong>${value > 0 ? (percent ? value + "%" : "₹" + value) + " OFF" : "Exclusive benefits"}</strong><span>On all eligible services</span></span>
+                <span class="kwa-gold-offer-value"><b>₹${Number(plan.price || 0).toLocaleString("en-IN")}</b><small>One-time fee${days > 0 ? ` · ${days} days` : ""}</small><span class="kwa-gold-offer-check"><span class="kwa-addon-add">+ Add Gold</span><span class="kwa-addon-added">✓ Added</span></span></span>
+                ${canAdd && saving > 0 ? `<span class="kwa-gold-offer-saving" data-kwa-gold-saving><i class="fas fa-check-circle"></i> Initial Gold quote: ₹${saving.toLocaleString("en-IN")} savings</span>` : ""}
+                ${!canAdd ? '<span class="kwa-gold-offer-saving">Gold pricing is currently unavailable.</span>' : ""}
+            </label>
+            ${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div>
+        </div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueGold">Continue to Booking</button></div></div>`;
     popup.classList.add("show");
     await renderBookingAddons(popup, addonsTask);
-    const choose = async enabled => {
+    bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
+    const choose = popup.querySelector("#kwaChooseGold");
+    choose?.addEventListener("change", () => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { choose.checked = checkoutMembershipEnabled; return; }
+        popup.onKwaRefreshPrice?.();
+    });
+    popup.querySelector("#kwaContinueGold").addEventListener("click", async event => {
         if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
-        const buttons = popup.querySelectorAll("button");
-        buttons.forEach(button => button.disabled = true);
-        checkoutMembershipEnabled = enabled;
+        const button = event.currentTarget;
+        button.disabled = true;
+        checkoutMembershipEnabled = Boolean(canAdd && choose?.checked);
         checkoutQuote = null;
         try { await showBookingConfirmPopup("confirm"); }
-        finally { buttons.forEach(button => button.disabled = false); }
-    };
-    bindBookingCoinsChoice(popup); popup.querySelector("#kwaAddGold")?.addEventListener("click", () => choose(true));
-    popup.querySelector("#kwaSkipGold")?.addEventListener("click", () => choose(false));
+        finally { button.disabled = false; }
+    });
+
 }
 
-function isBookingMembershipQuoteValid(pricing) { if (!pricing || checkoutQuoteCoinChoices.get(pricing) !== checkoutUseCoins) return false; const addons = Array.isArray(pricing.addons) ? pricing.addons : []; const ids = addons.map(item => String(item.addon_id)); if (ids.length !== checkoutAddonSelectedIds.size || new Set(ids).size !== ids.length || ids.some(id => !checkoutAddonSelectedIds.has(id))) return false; const prices = addons.map(item => Number(item.price ?? NaN)); const addonTotal = Number(pricing.addons_total ?? (addons.length ? NaN : 0)); if (prices.some(price => !Number.isFinite(price) || price < 0) || !Number.isFinite(addonTotal) || addonTotal < 0 || Math.abs(prices.reduce((sum,price)=>sum+price,0)-addonTotal) >= 0.01) return false;
+function isBookingMembershipQuoteValid(pricing, membershipEnabled = checkoutMembershipEnabled) { if (!pricing || checkoutQuoteCoinChoices.get(pricing) !== checkoutUseCoins) return false; const addons = Array.isArray(pricing.addons) ? pricing.addons : []; const ids = addons.map(item => String(item.addon_id)); if (ids.length !== checkoutAddonSelectedIds.size || new Set(ids).size !== ids.length || ids.some(id => !checkoutAddonSelectedIds.has(id))) return false; const prices = addons.map(item => Number(item.price ?? NaN)); const addonTotal = Number(pricing.addons_total ?? (addons.length ? NaN : 0)); if (prices.some(price => !Number.isFinite(price) || price < 0) || !Number.isFinite(addonTotal) || addonTotal < 0 || Math.abs(prices.reduce((sum,price)=>sum+price,0)-addonTotal) >= 0.01) return false;
     if (!pricing || pricing.payable_total == null || pricing.payable_total === "" || !Number.isFinite(Number(pricing.payable_total)) || Number(pricing.payable_total) < 0) return false;
     const fee = Number(pricing.membership_price ?? 0);
     if (!Number.isFinite(fee) || fee < 0) return false;
-    if (!checkoutMembershipEnabled) return fee === 0;
+    if (!membershipEnabled) return fee === 0;
     const expectedFee = Number(checkoutMembershipTemplate?.price);
     return Boolean(checkoutMembershipTemplate?.template_id && Number.isFinite(expectedFee) && expectedFee > 0 && Math.abs(fee - expectedFee) < 0.01);
 }
@@ -4129,49 +4224,12 @@ async function showBookingConfirmPopupInternal(stage) {
                     <span class="confirm-label"><i class="fas fa-hourglass-half"></i> Est. Service Time:</span>
                     <span class="confirm-value">~${estimatedHours} hours</span>
                 </div>
-                <div class="confirm-detail-row">
-                    <span class="confirm-label"><i class="fas fa-shopping-bag"></i> Service total:</span>
-                    <span class="confirm-value">&#8377;${Number(pricing.original_total).toFixed(2)}</span>
-                </div>
-                ${Array.isArray(pricing.addons) && pricing.addons.length ? `
-                <div class="confirm-detail-row kwa-confirm-addon-row">
-                    <span class="confirm-label"><i class="fas fa-plus-circle"></i> Add-ons:<small>${pricing.addons.map(addon => escapeBookingMarkup(addon.addon_service)).join(" · ")}</small></span>
-                    <span class="confirm-value">+&#8377;${Number(pricing.addons_total || 0).toFixed(2)}</span>
-                </div>
-                ` : ""}
-                ${pricing.membership_price > 0 ? `
-                <div class="confirm-detail-row confirm-fee-row">
-                    <span class="confirm-label"><i class="fas fa-crown"></i> Gold membership fee:</span>
-                    <span class="confirm-value">+&#8377;${Number(pricing.membership_price).toFixed(2)}</span>
-                </div>
-                ` : ""}
-                ${pricing.membership_discount > 0 ? `
-                <div class="confirm-detail-row confirm-saving-row">
-                    <span class="confirm-label"><i class="fas fa-id-card"></i> ${escapeBookingMarkup(pricing.membership_name || "Membership card")}:</span>
-                    <span class="confirm-value">-&#8377;${Number(pricing.membership_discount).toFixed(2)}</span>
-                </div>
-                ` : ""}
-                ${pricing.offer_discount > 0 ? `
-                <div class="confirm-detail-row">
-                    <span class="confirm-label"><i class="fas fa-ticket-alt"></i> ${escapeBookingMarkup(pricing.offer_code || "Offer")}:</span>
-                    <span class="confirm-value">-&#8377;${Number(pricing.offer_discount).toFixed(2)}</span>
-                </div>
-                ` : ""}
-                ${pricing.wallet_coins_used > 0 ? `
-                <div class="confirm-detail-row confirm-saving-row">
-                    <span class="confirm-label"><i class="fas fa-coins"></i> Kwikk Coins (${Number(pricing.wallet_coins_used).toFixed(2)}):</span>
-                    <span class="confirm-value">-&#8377;${Number(pricing.coin_discount).toFixed(2)}</span>
-                </div>
-                ` : ""}
+                ${kwaPriceSummaryMarkup(pricing)}
                 ${pricing.welcome_coin_bonus > 0 ? `
                 <div class="confirm-wallet-note confirm-welcome-note">
                     <i class="fas fa-gift"></i> ${Number(pricing.welcome_coin_bonus).toFixed(2)} welcome coins will be added after this booking and kept for your next visit.
                 </div>
                 ` : ""}
-                <div class="confirm-detail-row confirm-payable-row">
-                    <span class="confirm-label"><i class="fas fa-credit-card"></i> Amount to pay:</span>
-                    <span class="confirm-value confirm-highlight">&#8377;${Number(pricing.payable_total).toFixed(2)}</span>
-                </div>
                 ${pricing.wallet_coins_used > 0 ? `
                 <div class="confirm-wallet-note">
                     All usable coins have been applied. Balance after booking: ${Number(pricing.wallet_balance_after).toFixed(2)} coins.

@@ -488,19 +488,35 @@
         }
     }
 
+    function syncAuthViewport() {
+        const modal = document.getElementById("kwaModal");
+        if (!modal) return;
+        const viewport = window.visualViewport;
+        const useVisual = viewport && Math.abs(viewport.scale - 1) < .05;
+        modal.style.setProperty("--kwa-auth-vh", (useVisual ? viewport.height : window.innerHeight) + "px");
+        modal.style.setProperty("--kwa-auth-top", (useVisual ? viewport.offsetTop : 0) + "px");
+    }
     function openModal() {
         closeDrawer();
+        syncAuthViewport();
+        window.addEventListener("resize", syncAuthViewport);
+        window.visualViewport?.addEventListener("resize", syncAuthViewport);
+        window.visualViewport?.addEventListener("scroll", syncAuthViewport);
         document.getElementById("kwaModal")?.classList.add("is-open");
         document.body.classList.add("kwa-modal-open");
     }
 
     function closeModal(triggerOffer = true, preserveBookingFlow = false) {
         const showOfferAfterClose = triggerOffer && IS_HOME_PAGE && state.homePromptActive;
+        cancelIdentifierFlow();
         state.homePromptActive = false;
         document.getElementById("kwaModal")?.classList.remove("is-open");
         document.getElementById("kwaModal")?.classList.remove("is-compact-auth");
         document.getElementById("kwaModal")?.classList.remove("is-otp-auth");
         document.body.classList.remove("kwa-modal-open");
+        window.removeEventListener("resize", syncAuthViewport);
+        window.visualViewport?.removeEventListener("resize", syncAuthViewport);
+        window.visualViewport?.removeEventListener("scroll", syncAuthViewport);
         if (!preserveBookingFlow && state.bookingResolver && !(state.user?.phone_verified && state.user?.name)) {
             state.bookingResolver(null);
             state.bookingResolver = null;
@@ -566,7 +582,22 @@
         button.innerHTML = busy ? `<i class="fas fa-spinner fa-spin"></i> ${escapeHtml(label || "Please wait")}` : button.dataset.label;
     }
 
+    function currentIdentifierForm(form) {
+        return Boolean(form?.isConnected && form === document.getElementById("kwaIdentifierForm") && form.dataset.closed !== "true");
+    }
+
+    function cancelIdentifierFlow() {
+        clearTimeout(state.autoOtpTimer);
+        const form = document.getElementById("kwaIdentifierForm");
+        if (form) {
+            form.dataset.closed = "true";
+            form.kwaOptionsController?.abort();
+        }
+        state.otpRequesting = false;
+    }
+
     function renderIdentifier(options = {}) {
+        cancelIdentifierFlow();
         state.challenge = null;
         state.otpRequesting = false;
         clearTimeout(state.autoOtpTimer);
@@ -580,10 +611,22 @@
         modalBody().innerHTML = `
             <div class="kwa-auth-heading ${compact ? "kwa-auth-heading-compact" : ""}">
                 ${compact ? "" : `<span class="kwa-eyebrow">KWIKKWASH ACCOUNT</span>`}
-                <h2 id="kwaModalTitle">${compact ? "Your mobile number ?" : (state.user ? "Verify another contact" : "Sign in or create account")}</h2>
+                <h2 id="kwaModalTitle">${compact ? "Your mobile number" : (state.user ? "Verify another contact" : "Sign in or create account")}</h2>
                 ${compact ? "" : `<p>${forcePhone ? "A verified mobile number is required to confirm a doorstep booking." : "Continue securely with a one-time verification code."}</p>`}
             </div>
-            <form id="kwaIdentifierForm" class="kwa-form">
+            <form id="kwaIdentifierForm" class="kwa-form kwa-identifier-form">
+                <div id="kwaChannelArea" class="kwa-channel-area" role="group" aria-label="Receive code via">
+                    ${[["whatsapp","WhatsApp"],["sms","Text message"]].map(([key,label]) => `
+                        <label class="kwa-channel is-disabled" aria-label="${label}">
+                            <input type="radio" name="kwaChannel" value="${key}" disabled>
+                            <span class="kwa-channel-icon">${channelIconMarkup(key)}</span>
+                            <span><strong>${label}</strong><small data-kwa-channel-status>Checking…</small></span>
+                        </label>`).join("")}
+                </div>
+                <div class="kwa-channel-feedback" id="kwaChannelFeedback" aria-live="polite">
+                    <span id="kwaChannelMessage">Checking verification options…</span>
+                    <button id="kwaRetryChannels" type="button" hidden>Retry</button>
+                </div>
                 <label for="kwaIdentifier">Mobile number</label>
                 <div class="kwa-input-wrap">
                     <input id="kwaIdentifier" type="tel"
@@ -593,118 +636,185 @@
                         pattern="[6-9][0-9]{9}"
                         placeholder="10-digit mobile number" autocomplete="tel-national" required>
                 </div>
-                <div id="kwaChannelArea" class="kwa-channel-area"></div>
                 <p id="kwaInlineMessage" class="kwa-inline-message" role="alert"></p>
+                <button id="kwaRetryOtp" class="kwa-primary-button kwa-retry-otp" type="button" hidden>Try sending again</button>
                 <p class="kwa-privacy-note"><i class="fas fa-lock"></i> Your contact is used for account and booking communication.</p>
             </form>
         `;
-        const input = document.getElementById("kwaIdentifier");
+        const form = document.getElementById("kwaIdentifierForm");
+        const input = form.querySelector("#kwaIdentifier");
+        const retryOtp = form.querySelector("#kwaRetryOtp");
+        form.dataset.channelState = "loading";
         input.addEventListener("input", () => {
+            if (!currentIdentifierForm(form)) return;
             input.value = input.value.replace(/\D/g, "").slice(0, 10);
             setInlineMessage("");
-            if (input.value.length === 10) queueAutomaticOtp();
-            else clearTimeout(state.autoOtpTimer);
+            retryOtp.hidden = true;
+            if (input.value.length === 10 && input.checkValidity()) {
+                if (form.dataset.channelState === "ready") queueAutomaticOtp();
+            } else clearTimeout(state.autoOtpTimer);
         });
-        document.getElementById("kwaIdentifierForm").addEventListener("submit", handleRequestOtp);
-        refreshChannels().then(() => {
-            if (input.value.length === 10) queueAutomaticOtp(100);
-        });
-        setTimeout(() => input.focus(), 60);
+        form.querySelectorAll('input[name="kwaChannel"]').forEach(radio => radio.addEventListener("change", () => {
+            if (!currentIdentifierForm(form) || form.dataset.channelState !== "ready") return;
+            syncChannelSelection(form);
+            setInlineMessage("");
+            retryOtp.hidden = true;
+            queueAutomaticOtp(120);
+        }));
+        form.querySelector("#kwaRetryChannels").addEventListener("click", () => refreshChannels(form));
+        retryOtp.addEventListener("click", handleRequestOtp);
+        form.addEventListener("submit", handleRequestOtp);
+        refreshChannels(form);
+        // Avoid opening the on-screen keyboard over an automatic landing prompt.
+        if (!state.homePromptActive) setTimeout(() => {
+            if (currentIdentifierForm(form) && document.getElementById("kwaModal")?.classList.contains("is-open")) input.focus();
+        }, 60);
     }
 
     function queueAutomaticOtp(delay = 320) {
         clearTimeout(state.autoOtpTimer);
+        const form = document.getElementById("kwaIdentifierForm");
         state.autoOtpTimer = setTimeout(() => {
-            const input = document.getElementById("kwaIdentifier");
-            const channel = document.querySelector('input[name="kwaChannel"]:checked');
+            if (!currentIdentifierForm(form) || form.dataset.channelState !== "ready") return;
+            const input = form.querySelector("#kwaIdentifier");
+            const channel = form.querySelector('input[name="kwaChannel"]:checked:not(:disabled)');
             if (!input || input.value.length !== 10 || !input.checkValidity() || !channel || state.otpRequesting) return;
             handleRequestOtp();
         }, delay);
     }
 
-    async function refreshChannels() {
-        const area = document.getElementById("kwaChannelArea");
-        if (!area) return;
-        area.innerHTML = `<div class="kwa-channel-loading"><i class="fas fa-spinner fa-spin"></i> Checking options...</div>`;
+    function channelIconMarkup(channel) {
+        if (channel === "whatsapp") return '<svg class="kwa-channel-whatsapp" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.1-.471-.149-.67.15-.197.297-.767.966-.94 1.164-.173.199-.346.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.1-.198.05-.372-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479s1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.693.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.83 1.004 1.022-3.734-.235-.383a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.435-9.883 9.888-9.883a9.825 9.825 0 0 1 6.99 2.9 9.825 9.825 0 0 1 2.897 6.992c-.002 5.45-4.435 9.885-9.885 9.885M20.463 3.488A11.815 11.815 0 0 0 12.052 0C5.495 0 .16 5.334 .157 11.892c0 2.096.547 4.142 1.588 5.946L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.685 1.448h.005c6.557 0 11.892-5.335 11.895-11.893a11.821 11.821 0 0 0-3.484-8.413Z"/></svg>';
+        return '<svg class="kwa-channel-sms" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M20.5 4.5H3.5A2 2 0 0 0 1.5 6.5v10a2 2 0 0 0 2 2H7v3.2l4.5-3.2h9a2 2 0 0 0 2-2v-10a2 2 0 0 0-2-2Z" fill="currentColor"/><circle cx="7" cy="11.5" r="1.25" fill="#181711"/><circle cx="12" cy="11.5" r="1.25" fill="#181711"/><circle cx="17" cy="11.5" r="1.25" fill="#181711"/></svg>';
+    }
+
+    function syncChannelSelection(form) {
+        form.querySelectorAll(".kwa-channel").forEach(label => label.classList.toggle("is-selected", Boolean(label.querySelector("input")?.checked)));
+    }
+
+    function setChannelFeedback(form, status, message, retry = false) {
+        if (!currentIdentifierForm(form)) return;
+        form.dataset.channelState = status;
+        const feedback = form.querySelector("#kwaChannelFeedback");
+        feedback.dataset.state = status;
+        form.querySelector("#kwaChannelMessage").textContent = message;
+        form.querySelector("#kwaRetryChannels").hidden = !retry;
+        feedback.classList.toggle("is-empty", !message && !retry);
+    }
+
+    function updateChannelCards(form, channels, pending = false, failed = false) {
+        const radios = Array.from(form.querySelectorAll('input[name="kwaChannel"]'));
+        const previous = radios.find(radio => radio.checked)?.value;
+        const enabled = value => value === true || value === 1 || value === "true";
+        for (const radio of radios) {
+            const allowed = !pending && !failed && enabled(channels?.[radio.value]?.enabled);
+            radio.disabled = !allowed;
+            radio.checked = false;
+            const label = radio.closest(".kwa-channel");
+            label.classList.toggle("is-disabled", !allowed);
+            label.querySelector("[data-kwa-channel-status]").textContent = pending ? "Checking…" : failed ? "Not checked" : allowed ? "Available" : "Unavailable";
+        }
+        const selected = radios.find(radio => radio.value === previous && !radio.disabled) || radios.find(radio => !radio.disabled);
+        if (selected) selected.checked = true;
+        syncChannelSelection(form);
+        return Boolean(selected);
+    }
+
+    async function refreshChannels(form = document.getElementById("kwaIdentifierForm")) {
+        if (!currentIdentifierForm(form)) return;
+        form.kwaOptionsController?.abort();
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        form.kwaOptionsController = controller;
+        const requestId = {};
+        form.kwaOptionsRequest = requestId;
+        clearTimeout(state.autoOtpTimer);
+        setInlineMessage("");
+        form.querySelector("#kwaRetryOtp").hidden = true;
+        updateChannelCards(form, null, true);
+        setChannelFeedback(form, "loading", "Checking verification options…");
+        const timer = setTimeout(() => controller?.abort(), 12000);
         try {
-            const identifier = document.getElementById("kwaIdentifier")?.value.trim();
-            const query = identifier ? `?identifier=${encodeURIComponent(identifier)}` : "";
-            const response = await fetch(`${API_ROOT}/options${query}`);
+            if (navigator.onLine === false) throw new Error("offline");
+            const input = form.querySelector("#kwaIdentifier");
+            const identifier = input?.value.trim();
+            const query = input?.checkValidity() && identifier.length === 10 ? `?identifier=${encodeURIComponent(identifier)}` : "";
+            const response = await fetch(`${API_ROOT}/options${query}`, controller ? {signal: controller.signal} : {});
+            if (!response.ok) throw new Error("options unavailable");
             const data = await response.json();
-            const source = data.channels || {};
-            const entries = [
-                ["whatsapp", { ...(source.whatsapp || {}), label: "WhatsApp", enabled: Boolean(source.whatsapp?.enabled) }],
-                ["sms", { ...(source.sms || {}), label: "Text message", enabled: Boolean(source.sms?.enabled) }],
-            ];
-            area.innerHTML = entries.map(([key, item], index) => `
-                <label class="kwa-channel ${item.enabled ? "" : "is-disabled"}" aria-label="${escapeHtml(item.label)}${item.reason ? ` - ${escapeHtml(item.reason)}` : ""}" title="${escapeHtml(item.label)}${item.reason ? ` - ${escapeHtml(item.reason)}` : ""}">
-                    <input type="radio" name="kwaChannel" value="${key}" ${item.enabled && !entries.slice(0, index).some(([, previous]) => previous.enabled) ? "checked" : ""} ${item.enabled ? "" : "disabled"}>
-                    <span class="kwa-channel-icon"><i class="fab fa-whatsapp"></i></span>
-                    <span><strong>${escapeHtml(item.label)}</strong>${item.reason ? `<small>${escapeHtml(item.reason)}</small>` : ""}</span>
-                </label>
-            `).join("");
-            area.querySelectorAll(".kwa-channel").forEach(label => {
-                const value = label.querySelector("input")?.value;
-                const icon = label.querySelector("i");
-                if (value === "sms") icon.className = "fas fa-comment-dots";
-                if (value === "email") icon.className = "fas fa-envelope";
-            });
-            area.querySelectorAll('input[name="kwaChannel"]').forEach(input => {
-                input.addEventListener("change", () => queueAutomaticOtp(120));
-            });
+            const source = data?.channels;
+            if (!source || typeof source !== "object" || !["whatsapp","sms"].some(key => source[key] && typeof source[key] === "object")) throw new Error("invalid options");
+            if (!currentIdentifierForm(form) || form.kwaOptionsRequest !== requestId) return;
+            const available = updateChannelCards(form, source);
+            if (!available) {
+                setChannelFeedback(form, "unavailable", "Verification is temporarily unavailable.", true);
+                return;
+            }
+            setChannelFeedback(form, "ready", "");
+            if (input.value.length === 10 && input.checkValidity()) queueAutomaticOtp(100);
         } catch (error) {
-            area.innerHTML = `<p class="kwa-option-error">Verification options could not be loaded.</p>`;
+            if (!currentIdentifierForm(form) || form.kwaOptionsRequest !== requestId) return;
+            updateChannelCards(form, null, false, true);
+            setChannelFeedback(form, "error", navigator.onLine === false ? "You’re offline. Reconnect and retry." : "Could not check verification options.", true);
+        } finally {
+            clearTimeout(timer);
+            if (form.kwaOptionsRequest === requestId) form.kwaOptionsController = null;
         }
     }
 
     async function handleRequestOtp(event) {
         event?.preventDefault();
-        if (state.otpRequesting) return;
-        const identifierInput = document.getElementById("kwaIdentifier");
+        const form = document.getElementById("kwaIdentifierForm");
+        if (!currentIdentifierForm(form) || state.otpRequesting || form.dataset.channelState !== "ready") return;
+        const identifierInput = form.querySelector("#kwaIdentifier");
         const identifier = identifierInput.value.trim();
-        const channel = document.querySelector('input[name="kwaChannel"]:checked')?.value;
-        const unavailableMessage = channel === "whatsapp"
-            ? "WhatsApp verification is temporarily unavailable. Please choose Text message (SMS)."
-            : "Text message verification is temporarily unavailable. Please try again shortly.";
-        if (!identifierInput.checkValidity()) {
-            identifierInput.reportValidity();
-            return;
-        }
-        if (!channel) {
-            setInlineMessage("Choose an available verification method.");
-            return;
-        }
+        const selected = form.querySelector('input[name="kwaChannel"]:checked:not(:disabled)');
+        const retry = form.querySelector("#kwaRetryOtp");
+        if (!identifierInput.checkValidity() || !selected) return;
+        const channel = selected.value;
+        if (!["whatsapp","sms"].includes(channel)) return;
+        const channelName = channel === "whatsapp" ? "WhatsApp" : "Text message";
         state.otpRequesting = true;
         clearTimeout(state.autoOtpTimer);
-        setInlineMessage("");
-        setInlineMessage("Sending OTP...", "success");
+        retry.hidden = true;
+        setInlineMessage("Sending code via " + channelName + "…", "info");
         identifierInput.disabled = true;
-        document.querySelectorAll('input[name="kwaChannel"]').forEach(input => { input.disabled = true; });
+        form.querySelectorAll('input[name="kwaChannel"]').forEach(input => { input.disabled = true; });
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timer = setTimeout(() => controller?.abort(), 20000);
+        let sent = false;
         try {
+            if (navigator.onLine === false) throw new Error("offline");
             const response = await fetch(`${API_ROOT}/request-otp`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ identifier, channel }),
+                ...(controller ? {signal: controller.signal} : {}),
             });
             const data = await response.json().catch(() => ({}));
+            // A closed/replaced form must never update a newly opened dialog.
+            if (!currentIdentifierForm(form)) return;
             if (!response.ok) {
-                const message = response.status >= 500
-                    ? unavailableMessage
-                    : apiMessage(data, "Code could not be sent");
+                const message = response.status === 429 ? "Please wait a moment before requesting another code." : response.status >= 500 ? "Could not send a code via " + channelName + ". Try again shortly." : [400,422].includes(response.status) ? "Check your mobile number and try again." : "Could not send a verification code. Try another available method or retry shortly.";
                 throw new Error(message);
             }
+            if (!data.challenge_id) throw new Error("We couldn’t confirm the code request. Please try again shortly.");
+            sent = true;
             state.challenge = { ...data, identifier, channel };
+            state.otpRequesting = false;
             renderOtp();
         } catch (error) {
-            setInlineMessage(friendlyAuthError(error, unavailableMessage));
+            if (!currentIdentifierForm(form)) return;
+            const message = navigator.onLine === false ? "You’re offline. Reconnect and try again." : error?.name === "AbortError" ? "The request took too long. If a code arrives, wait a moment before retrying." : friendlyAuthError(error, "Could not send a verification code. Please try again.");
+            setInlineMessage(message);
+            retry.hidden = false;
         } finally {
-            state.otpRequesting = false;
-            if (identifierInput.isConnected) {
-                identifierInput.disabled = false;
-                document.querySelectorAll('input[name="kwaChannel"]').forEach(input => {
-                    input.disabled = input.closest(".kwa-channel")?.classList.contains("is-disabled") || false;
-                });
-                identifierInput.focus();
+            clearTimeout(timer);
+            if (currentIdentifierForm(form)) {
+                state.otpRequesting = false;
+                if (!sent) {
+                    identifierInput.disabled = false;
+                    form.querySelectorAll('input[name="kwaChannel"]').forEach(input => { input.disabled = input.closest(".kwa-channel")?.classList.contains("is-disabled") || false; });
+                }
             }
         }
     }
@@ -869,7 +979,7 @@
             else finishAuthentication();
         } catch (error) {
             setOtpVisualState("error", "CODE NOT ACCEPTED");
-            setInlineMessage(error.message);
+            setInlineMessage(friendlyAuthError(error, "Could not verify the code. Please check your connection and try again."));
             input.value = "";
             setTimeout(() => {
                 if (!input.isConnected || state.otpSubmitting) return;
@@ -1359,31 +1469,80 @@
         </article>`;
     }
 
-    function membershipMarkup(payload, available, templatesPayload) {
-        if (!available) return "";
+    function activeMembershipRecord(payload, available) {
+        if (!available) return null;
         const root = membershipRecord(payload);
-        if (!root) {
-            return membershipSaleMarkup(templatesPayload);
-        }
+        if (!root) return null;
         const status = String(root.status || payload?.status || "").toLowerCase();
-        const inactive = payload?.active === false || root.active === false || ["inactive", "expired", "cancelled", "canceled"].includes(status);
+        if (payload?.active === false || root.active === false || ["inactive", "expired", "cancelled", "canceled"].includes(status)) return null;
         const membershipName = root.card_name || root.membership_name || root.template_name || root.card_template_name || root.plan_name || root.name || payload?.card_name || payload?.membership_name || payload?.template_name;
         const assignmentId = root.assignment_id || root.card_id || root.membership_id || root.id;
         const explicitlyActive = payload?.active === true || payload?.has_active_card === true || payload?.has_active_membership === true || root.active === true || status === "active";
-        if (inactive || (!membershipName && !assignmentId && !explicitlyActive)) {
-            return membershipSaleMarkup(templatesPayload);
-        }
+        if (!membershipName && !assignmentId && !explicitlyActive) return null;
+        return { root, membershipName, assignmentId };
+    }
+
+    function membershipStatistic(value, whole = false) {
+        if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+        const n = Number(value);
+        return Number.isFinite(n) && n >= 0 && (!whole || Number.isInteger(n)) ? n : null;
+    }
+
+    function miniGoldCardMarkup() {
+        return '<span class="kwa-mini-gold-card" aria-hidden="true"><span class="kwa-mini-gold-chip"></span><b>GOLD</b><i></i></span>';
+    }
+
+    function membershipDateValue(value) {
+        if (value === null || value === undefined || value === "" || typeof value === "boolean") return "";
+        const numeric = Number(value);
+        const source = Number.isFinite(numeric) && numeric < 100000000000 ? numeric * 1000 : value;
+        const date = new Date(source);
+        if (Number.isNaN(date.getTime()) || date.getFullYear() < 2000) return "";
+        return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    function membershipMarkup(payload, available, templatesPayload, { compact = false } = {}) {
+        if (!available) return "";
+        const active = activeMembershipRecord(payload, available);
+        if (!active) return compact ? "" : membershipSaleMarkup(templatesPayload);
+        const { root, membershipName, assignmentId } = active;
         const expiry = root.valid_until || root.valid_to || root.expires_at || root.expiry || root.expiry_date || root.end_date || payload?.valid_until || payload?.expires_at;
         const cardNumber = root.card_number || root.membership_number || assignmentId;
         const benefit = membershipBenefit(root);
-        return `<article class="kwa-membership-card">
+        const holder = String(state.user?.name || membershipName || "Kwikkwash Member").trim();
+        const memberTail = cardNumber ? String(cardNumber).replace(/[^a-zA-Z0-9]/g, "").slice(-4) : "";
+        const purchasedOn = membershipDateValue(root.purchased_on ?? root.purchased_at ?? root.purchase_date ?? root.purchase_timestamp);
+        // Do not label assignment/activation dates as purchases, especially for gifted cards.
+        const activeSince = membershipDateValue(root.activated_at ?? root.valid_from ?? root.start_date);
+        const validUntil = membershipDateValue(expiry);
+        // Usage and savings must be explicitly returned by the membership service.
+        // No inferred count from booking history or fabricated zero; unavailable fields are omitted.
+        const stats = root.membership_stats || payload?.membership_stats || payload?.data?.membership_stats || {};
+        const uses = membershipStatistic(root.usage_count ?? root.bookings_used ?? root.times_used ?? stats.usage_count ?? stats.bookings_used, true);
+        const savings = membershipStatistic(root.total_savings_rupees ?? stats.total_savings_rupees);
+        if (compact) return `<article class="kwa-gold-checkout-card">
+            <span class="kwa-gold-checkout-mini">${miniGoldCardMarkup()}</span>
+            <div><strong>Kwikkwash Gold</strong><small>${escapeHtml(holder)} · ${escapeHtml(benefit)}</small></div>
+            <b><i class="fas fa-check-circle"></i> Active</b>
+        </article>`;
+        return `<article class="kwa-membership-card kwa-gold-member-card">
             <div class="kwa-membership-card-watermark">KW</div>
             <div class="kwa-membership-shine" aria-hidden="true"></div>
             <div class="kwa-membership-card-top"><span><i class="fas fa-crown"></i> Kwikkwash Gold</span><b><i class="fas fa-circle-check"></i> Active</b></div>
-            <div class="kwa-membership-card-tech" aria-hidden="true"><span class="kwa-membership-chip"><i></i><i></i><i></i><i></i></span><i class="fas fa-wifi kwa-membership-contactless"></i></div>
-            <strong>${escapeHtml(membershipName || "Kwikkwash Membership")}</strong>
+            <div class="kwa-gold-holder-row">
+                <div class="kwa-membership-card-tech" aria-hidden="true"><span class="kwa-membership-chip"><i></i><i></i><i></i><i></i><i></i><i></i></span><i class="fas fa-wifi kwa-membership-contactless"></i></div>
+                <div class="kwa-gold-holder"><small>CARD HOLDER</small><strong title="${escapeHtml(holder)}">${escapeHtml(holder)}</strong></div>
+            </div>
             <p class="kwa-membership-benefit">${escapeHtml(benefit)}</p>
-            <div class="kwa-membership-card-foot"><span>${cardNumber ? `MEMBER •••• ${escapeHtml(String(cardNumber).replace(/[^a-zA-Z0-9]/g, "").slice(-4))}` : "DIGITAL MEMBER"}</span><span>${expiry ? `VALID ${escapeHtml(walletDate(expiry))}` : "ACTIVE MEMBER"}</span></div>
+            ${uses !== null || savings !== null ? `<div class="kwa-gold-stats">
+                ${uses !== null ? `<div><small>Bookings used</small><strong>${walletNumber(uses)}</strong></div>` : ""}
+                ${savings !== null ? `<div><small>Total savings</small><strong>₹${walletNumber(savings)}</strong></div>` : ""}
+            </div>` : ""}
+            <div class="kwa-membership-card-foot kwa-gold-card-facts">
+                <div><small>MEMBER</small><strong>${memberTail ? `•••• ${escapeHtml(memberTail)}` : "DIGITAL"}</strong></div>
+                ${purchasedOn ? `<div><small>PURCHASED ON</small><strong>${escapeHtml(purchasedOn)}</strong></div>` : activeSince ? `<div><small>ACTIVE SINCE</small><strong>${escapeHtml(activeSince)}</strong></div>` : ""}
+                <div><small>${validUntil ? "VALID UNTIL" : "STATUS"}</small><strong>${validUntil ? escapeHtml(validUntil) : "ACTIVE"}</strong></div>
+            </div>
         </article>`;
     }
 
@@ -1438,7 +1597,7 @@
         const wallet = unwrapWalletPayload(walletData.wallet, "wallet");
         const settings = unwrapWalletPayload(walletData.settings, "settings");
         const balance = wallet.balance ?? wallet.current_balance ?? wallet.coin_balance ?? wallet.available_balance ?? 0;
-        const lifetimeEarned = wallet.lifetime_earned ?? wallet.total_earned ?? wallet.earned;
+        const lifetimeEarned = membershipStatistic(wallet.lifetime_earned ?? wallet.total_earned ?? wallet.earned);
         const rate = walletValue(settings.coin_to_rupee_rate ?? settings.coin_value ?? 0);
         const transactionRoot = unwrapWalletPayload(walletData.transactions, "transactions");
         const transactions = Array.isArray(walletData.transactions?.transactions)
@@ -1466,7 +1625,7 @@
             const date = transaction.created_at || transaction.created_on || transaction.date || transaction.timestamp;
             return `<li><span class="kwa-wallet-transaction-icon ${isDebit ? "is-debit" : ""}"><i class="fas fa-${isDebit ? "minus" : "plus"}"></i></span><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(sourceLabel)} · ${escapeHtml(walletDate(date))}</small></span><b class="${isDebit ? "is-debit" : ""}">${isDebit ? "−" : "+"}${walletNumber(amount)}</b></li>`;
         }).join("");
-        const membershipHtml = membershipMarkup(walletData.membership, walletData.membershipAvailable, walletData.membershipTemplates);
+        const membershipHtml = activeMembershipRecord(walletData.membership, walletData.membershipAvailable) ? "" : membershipMarkup(walletData.membership, walletData.membershipAvailable, walletData.membershipTemplates);
         return `<details class="kwa-account-section kwa-wallet-section" id="kwaWalletSection">
             <summary class="kwa-wallet-summary">
                 <span class="kwa-wallet-summary-icon"><i class="fas fa-wallet"></i></span>
@@ -1474,10 +1633,12 @@
                 <span class="kwa-wallet-summary-action">View <i class="fas fa-chevron-down"></i></span>
             </summary>
             <div class="kwa-wallet-details">
-                <div class="kwa-wallet-overview">
-                    <div><span class="kwa-wallet-label"><i class="fas fa-wallet"></i> Kwikk Coins</span><strong>${walletNumber(balance)}</strong><small>${escapeHtml(valueNote)}</small></div>
-                    <div class="kwa-wallet-coin-motion" aria-hidden="true"><i></i><i></i><i></i></div>
-                    ${lifetimeEarned !== undefined && lifetimeEarned !== null ? `<p><i class="fas fa-arrow-trend-up"></i> ${walletNumber(lifetimeEarned)} earned so far</p>` : ""}
+                <div class="kwa-wallet-overview kwa-wallet-compact-overview">
+                    <div class="kwa-wallet-metrics ${lifetimeEarned === null ? "is-single" : ""}">
+                        <div class="kwa-wallet-metric"><span><i class="fas fa-coins"></i> Available coins</span><strong>${walletNumber(balance)}</strong></div>
+                        ${lifetimeEarned !== null ? `<div class="kwa-wallet-metric kwa-wallet-earned"><span><i class="fas fa-arrow-trend-up"></i> Total earned</span><strong>${walletNumber(lifetimeEarned)}</strong></div>` : ""}
+                    </div>
+                    <small class="kwa-wallet-value-note">${escapeHtml(valueNote)}</small>
                 </div>
                 ${membershipHtml ? `<div class="kwa-wallet-membership-grid">${membershipHtml}</div>` : ""}
                 <details class="kwa-wallet-activity">
@@ -1513,14 +1674,16 @@
             .map(value => String(value).replace(/\b\w/g, character => character.toUpperCase()))
             .join(" · ");
         let visibleBookingCount = Math.min(BOOKING_BATCH_SIZE, bookings.length);
+        const goldMember = activeMembershipRecord(walletData.membership, walletData.membershipAvailable);
+        const profileGoldCard = goldMember ? membershipMarkup(walletData.membership, true, null) : "";
         drawerBody().innerHTML = `
-            <section class="kwa-profile-block">
+            <section class="kwa-profile-block ${profileGoldCard ? "has-gold" : ""}">
                 <details class="kwa-profile-details">
                     <summary class="kwa-profile-badge">
                         <div class="kwa-profile-badge-glow"></div>
                         <div class="kwa-avatar kwa-profile-badge-avatar">${avatarContent()}<span class="kwa-profile-online" aria-label="Active account"></span></div>
                         <div class="kwa-profile-badge-copy">
-                            <span class="kwa-eyebrow">KWIKKWASH MEMBER</span>
+                            <span class="kwa-eyebrow ${goldMember ? "kwa-profile-gold-status" : ""}">${goldMember ? '<i class="fas fa-crown"></i> GOLD MEMBER' : "KWIKKWASH MEMBER"}</span>
                             <h2>${escapeHtml(state.user.name || "Your account")}</h2>
                             <p><i class="fas fa-circle-check"></i> ${state.user.phone_verified ? "Verified mobile" : "Account active"} <span>· Tap for details</span></p>
                         </div>
@@ -1533,11 +1696,12 @@
                         <div><i class="fas fa-handshake-angle"></i><span><small>Service readiness</small><strong>${escapeHtml(readinessConsents.length ? readinessConsents.join(" · ") : "Confirm during service selection")}</strong></span></div>
                     </div>
                 </details>
+                ${profileGoldCard ? `<button id="kwaToggleGoldCard" class="kwa-profile-mini-gold" type="button" aria-label="Show Gold membership card" aria-controls="kwaProfileGoldCard" aria-expanded="false" title="Show or hide your Gold card">${miniGoldCardMarkup()}</button>` : ""}
                 <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>
             </section>
-            ${referralMarkup(walletData.referral)}
+            ${profileGoldCard ? `<section id="kwaProfileGoldCard" class="kwa-profile-membership" aria-label="Your Gold membership" hidden>${profileGoldCard}</section>` : ""}
             ${walletMarkup(walletData)}
-            ${notificationMarkup()}
+            ${referralMarkup(walletData.referral)}
             <section class="kwa-account-section">
                 <h3>Previous bookings <span>${bookings.length}</span></h3>
                 <div id="kwaBookingList" class="kwa-booking-list" aria-live="polite">
@@ -1553,10 +1717,11 @@
                     </div>
                 ` : ""}
             </section>
-            <section class="kwa-account-section kwa-offers-section">
+            ${notificationMarkup()}
+            ${Array.isArray(offers) && offers.length ? `<section class="kwa-account-section kwa-offers-section">
                 <h3>Exclusive offers <span>${offers.length}</span></h3>
-                ${offers.length ? offerCardsMarkup(offers) : `<p class="kwa-empty">Fresh offers will appear here when available.</p>`}
-            </section>
+                ${offerCardsMarkup(offers)}
+            </section>` : ""}
             <nav class="kwa-menu-links kwa-member-links" aria-label="Account links">
                 <a href="${PRODUCT_URL}"><i class="fas fa-calendar-check"></i><span><strong>Book a service</strong><small>Choose a service and slot</small></span><i class="fas fa-chevron-right"></i></a>
                 <a href="https://vbo.co.in/kwikkwash/teamlogin/"><i class="fas fa-briefcase"></i><span><strong>Corporate login</strong><small>Team access</small></span><i class="fas fa-chevron-right"></i></a>
@@ -1567,6 +1732,14 @@
             </div>
             <button id="kwaDeleteAccount" class="kwa-delete-account" type="button"><i class="fas fa-trash-can"></i> Delete account</button>
         `;
+        const miniGold = document.getElementById("kwaToggleGoldCard");
+        miniGold?.addEventListener("click", () => {
+            const card = document.getElementById("kwaProfileGoldCard");
+            if (!card) return;
+            card.hidden = !card.hidden;
+            miniGold.setAttribute("aria-expanded", String(!card.hidden));
+            miniGold.setAttribute("aria-label", card.hidden ? "Show Gold membership card" : "Hide Gold membership card");
+        });
         document.getElementById("kwaEditProfile").addEventListener("click", () => {
             renderProfileCompletion({ inDrawer: true });
         });
@@ -1985,7 +2158,7 @@
     }
 
     window.KwikkwashAuth = {
-        renderBookingMembershipCard: payload => membershipMarkup(payload, true, null),
+        renderBookingMembershipCard: payload => membershipMarkup(payload, true, null, { compact: true }),
         init,
         authFetch,
         getUser: () => state.user,

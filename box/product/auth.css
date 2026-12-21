@@ -1003,3 +1003,142 @@ body.kwa-drawer-open { overflow: hidden; }
     .kwa-otp-progress-value,
     .kwa-otp-success-mark { transition-duration: .01ms !important; }
 }
+
+/* Launch polish: centered OTP + personal Gold card */
+.kwa-modal.is-compact-auth,.kwa-modal.is-otp-auth {place-items:center;align-items:center;padding:12px}
+.kwa-modal.is-compact-auth .kwa-modal-card {width:min(356px,100%);max-height:calc(100dvh - 24px);padding:23px 17px 17px;border-radius:19px}
+.kwa-modal.is-compact-auth.is-otp-auth .kwa-modal-card {width:min(430px,100%)}
+.kwa-identifier-form .kwa-channel-area,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel-area {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 8px;width:100%}
+.kwa-identifier-form .kwa-channel-area:has(.kwa-option-error),.kwa-identifier-form .kwa-channel-area:has(.kwa-channel-loading) {grid-template-columns:1fr}
+.kwa-identifier-form .kwa-channel,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel {display:grid!important;grid-template-columns:1fr;justify-items:center;align-content:center;gap:3px;min-height:62px;padding:8px 6px;border-radius:12px;text-align:center;position:relative}
+.kwa-identifier-form .kwa-channel input {position:absolute;opacity:0;width:1px;height:1px}
+.kwa-identifier-form .kwa-channel:has(input:focus-visible) {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-identifier-form .kwa-channel:has(input:checked) {border-color:#f6c84c;box-shadow:inset 0 0 0 1px rgba(246,200,76,.25);background:rgba(246,200,76,.095)}
+.kwa-identifier-form .kwa-channel:has(input:checked)::after,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel:has(input:checked)::after {content:"✓";position:absolute;top:5px;right:5px;display:grid;place-items:center;width:17px;height:17px;border:0;border-radius:50%;color:#17130a;background:#f6c84c;font-size:11px;font-weight:800}
+.kwa-identifier-form .kwa-channel-icon,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel-icon {width:34px;height:32px;font-size:25px;background:transparent}
+.kwa-identifier-form .kwa-channel-icon .fa-whatsapp {color:#65dc86}
+.kwa-identifier-form .kwa-channel-icon .fa-comment-dots {color:#f6c84c}
+.kwa-identifier-form .kwa-channel > span:last-child,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel > span:last-child {display:block}
+.kwa-identifier-form .kwa-channel strong {font-size:11px;line-height:1.2}
+.kwa-identifier-form .kwa-channel small {font-size:9px;overflow-wrap:anywhere}
+.kwa-otp-stage .kwa-otp-form {justify-self:center;margin-inline:auto}
+.kwa-otp-form .kwa-otp-input {display:block;margin:0 auto;text-align:center}
+.kwa-profile-gold-status {color:#ffe17c;letter-spacing:.11em}
+.kwa-profile-gold-status i {margin-right:4px}
+.kwa-profile-membership {margin:10px 0 12px}
+.kwa-gold-member-card {aspect-ratio:auto;min-height:0;padding:13px 14px 12px;display:grid;gap:7px;background:radial-gradient(ellipse at 72% 5%,rgba(255,248,203,.7),transparent 44%),linear-gradient(120deg,#a66b13 0%,#eac158 25%,#fce6a0 45%,#dca32d 68%,#c3871c 100%)}
+.kwa-gold-member-card .kwa-membership-card-top {font-size:10px;letter-spacing:.055em}
+.kwa-gold-holder-row {position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-width:0}
+.kwa-gold-holder-row .kwa-membership-card-tech {margin:0;flex-shrink:0;gap:5px}
+.kwa-gold-holder-row .kwa-membership-contactless {font-size:11px}
+.kwa-gold-holder {min-width:0;flex:1}
+.kwa-gold-holder small {display:block;color:#553509;font-size:8px;font-weight:800;letter-spacing:.12em}
+.kwa-gold-holder strong {display:block;color:#4a2a07;font-size:clamp(13px,4vw,17px);font-weight:850;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;overflow-wrap:anywhere;text-shadow:0 1px rgba(255,248,220,.85),0 -1px rgba(86,44,0,.44)}
+.kwa-gold-member-card .kwa-membership-benefit {position:relative;z-index:1;max-width:100%;width:fit-content;margin:0;white-space:normal;overflow-wrap:anywhere;font-size:10px}
+.kwa-gold-stats {position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:5px;padding:7px 8px;color:#3d2707;border:1px solid rgba(93,53,5,.28);background:rgba(255,244,192,.25);border-radius:8px}
+.kwa-gold-stats small,.kwa-gold-stats strong {display:block}
+.kwa-gold-stats small {font-size:9px;font-weight:700}
+.kwa-gold-stats strong {font-size:18px;line-height:1.2;font-weight:900;overflow-wrap:anywhere}
+.kwa-gold-member-card .kwa-membership-card-foot {position:relative;inset:auto;margin:0;padding-top:6px;font-size:8px}
+.kwa-gold-checkout-card {display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px;border:1px solid rgba(246,200,76,.42);border-radius:12px;background:linear-gradient(125deg,rgba(246,200,76,.18),rgba(255,255,255,.025))}
+.kwa-gold-checkout-icon {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#ffe68b,#c68a16);color:#3d2805;font-size:16px}
+.kwa-gold-checkout-card strong,.kwa-gold-checkout-card small {display:block;overflow-wrap:anywhere}
+.kwa-gold-checkout-card strong {color:#ffe17c;font-size:13px}
+.kwa-gold-checkout-card small {color:#d1c7a6;font-size:10px;line-height:1.35}
+.kwa-gold-checkout-card>b {color:#a0edb5;font-size:10px;white-space:nowrap}
+@media(max-width:360px){.kwa-gold-member-card {padding:11px}.kwa-gold-member-card .kwa-membership-card-foot {font-size:7px}}
+@media(max-width:620px){.kwa-modal.is-otp-auth .kwa-modal-card {border-radius:22px}}
+
+/* R2: scalable, font-independent delivery icons and keyboard-aware dialogs */
+.kwa-identifier-form .kwa-channel-icon svg {display:block;width:28px;height:28px;flex-shrink:0}
+.kwa-identifier-form .kwa-channel-icon .kwa-channel-whatsapp {color:#49dc80}
+.kwa-identifier-form .kwa-channel-icon .kwa-channel-sms {color:#f6c84c}
+.kwa-identifier-form .kwa-channel.is-selected {border-color:#f6c84c;box-shadow:inset 0 0 0 1px rgba(246,200,76,.25);background:rgba(246,200,76,.095)}
+.kwa-identifier-form .kwa-channel.is-selected::after,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel.is-selected::after {content:"✓";position:absolute;top:5px;right:5px;display:grid;place-items:center;width:17px;height:17px;border:0;border-radius:50%;color:#17130a;background:#f6c84c;font-size:11px;font-weight:800}
+.kwa-modal.is-compact-auth,.kwa-modal.is-otp-auth {top:var(--kwa-auth-top,0px);bottom:auto;height:var(--kwa-auth-vh,100vh);height:var(--kwa-auth-vh,100dvh);box-sizing:border-box;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;overflow:hidden;padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left))}
+.kwa-modal.is-compact-auth .kwa-modal-card,.kwa-modal.is-otp-auth .kwa-modal-card,.kwa-modal.is-compact-auth.is-otp-auth .kwa-modal-card {max-width:100%;min-width:0;max-height:calc(var(--kwa-auth-vh,100vh) - 20px);max-height:calc(var(--kwa-auth-vh,100dvh) - 20px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;box-sizing:border-box;border-radius:20px}
+.kwa-modal.is-compact-auth .kwa-modal-card {width:min(356px,100%)}
+.kwa-modal.is-otp-auth .kwa-modal-card,.kwa-modal.is-compact-auth.is-otp-auth .kwa-modal-card {width:min(430px,100%)}
+.kwa-identifier-form #kwaIdentifier {font-size:16px;min-width:0}
+.kwa-otp-stage {--otp-size:clamp(104px,min(50vw,calc(var(--kwa-auth-vh,100dvh)*.31)),260px)}
+.kwa-modal.is-compact-auth .kwa-otp-stage {--otp-size:clamp(104px,min(50vw,calc(var(--kwa-auth-vh,100dvh)*.31)),230px)}
+.kwa-otp-form {max-width:100%;min-width:0}
+@media(max-width:350px){.kwa-modal.is-compact-auth .kwa-modal-card,.kwa-modal.is-otp-auth .kwa-modal-card,.kwa-modal.is-compact-auth.is-otp-auth .kwa-modal-card{padding:17px 11px 12px}.kwa-otp-heading{padding:0 22px}.kwa-otp-form .kwa-otp-input{letter-spacing:.34em!important}.kwa-identifier-form .kwa-channel strong{font-size:10px}.kwa-identifier-form .kwa-channel-icon svg{width:25px;height:25px}}
+@media(max-height:420px) and (orientation:landscape){.kwa-modal.is-otp-auth .kwa-modal-card,.kwa-modal.is-compact-auth.is-otp-auth .kwa-modal-card{width:min(550px,100%);padding:13px 15px}.kwa-modal.is-otp-auth .kwa-otp-stage{grid-template-columns:minmax(105px,.8fr) minmax(0,1fr);align-items:center;gap:4px 12px}.kwa-otp-heading{grid-column:1/-1}.kwa-otp-dial{grid-column:1;margin:0}.kwa-otp-form{grid-column:2}}
+
+/* R3: persistent channel options; one calm recovery state, no layout collapse. */
+.kwa-identifier-form .kwa-channel-area,.kwa-modal.is-compact-auth .kwa-identifier-form .kwa-channel-area {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
+.kwa-identifier-form .kwa-channel {min-height:74px;align-content:center}
+.kwa-identifier-form .kwa-channel.is-disabled {opacity:.76;cursor:not-allowed}
+.kwa-identifier-form .kwa-channel [data-kwa-channel-status] {display:block;margin-top:3px;color:#a6a28f;font-size:10px;line-height:1.2}
+.kwa-identifier-form .kwa-channel.is-selected [data-kwa-channel-status] {color:#e5d3a0}
+.kwa-channel-feedback {display:flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:2px 0;color:#c0bba8;font-size:11px;line-height:1.4;text-align:center;box-sizing:border-box}
+.kwa-channel-feedback.is-empty {visibility:hidden}
+.kwa-channel-feedback[data-state="error"],.kwa-channel-feedback[data-state="unavailable"] {color:#e8d9af}
+.kwa-channel-feedback button {flex-shrink:0;border:1px solid rgba(246,200,76,.45);border-radius:7px;padding:5px 10px;background:rgba(246,200,76,.09);color:#f6c84c;font:700 11px/1.2 Inter,sans-serif;cursor:pointer}
+.kwa-channel-feedback button:focus-visible {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-channel-feedback button[hidden],.kwa-retry-otp[hidden] {display:none!important}
+.kwa-retry-otp {width:100%;min-height:38px}
+.kwa-inline-message.is-info {color:#ffe5a0;background:rgba(246,200,76,.09)}
+@media(max-width:350px) {.kwa-channel-feedback{font-size:10px;gap:5px}.kwa-channel-feedback button{padding:5px 7px}.kwa-identifier-form .kwa-channel [data-kwa-channel-status]{font-size:9px}}
+
+/* R4: ATM-proportioned Gold membership, mini profile card and compact wallet. */
+.kwa-profile-membership {display:flex;justify-content:center;margin:10px 0 12px}
+.kwa-profile-membership[hidden] {display:none!important}
+.kwa-profile-membership .kwa-gold-member-card {
+    width:100%;max-width:352px;aspect-ratio:85.6 / 53.98;min-height:0;box-sizing:border-box;
+    padding:14px 16px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;
+    border-radius:15px;border:1px solid #ffecaa;
+    background:radial-gradient(ellipse at 77% 8%,rgba(255,250,221,.82),transparent 42%),linear-gradient(120deg,#aa7116 0%,#e5b843 24%,#fff0ad 46%,#e4ac2d 70%,#b77c12 100%);
+    box-shadow:0 10px 23px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.65),inset 0 -1px rgba(92,57,8,.4);
+}
+.kwa-profile-membership .kwa-membership-shine {animation-duration:7.8s;animation-iteration-count:1}
+.kwa-profile-membership .kwa-membership-card-top {font-size:10px;letter-spacing:.07em;gap:5px}
+.kwa-profile-membership .kwa-membership-card-top b {font-size:8px;white-space:nowrap}
+.kwa-profile-membership .kwa-gold-holder-row {gap:10px}
+.kwa-profile-membership .kwa-membership-chip {position:relative;grid-template-columns:repeat(3,1fr);width:39px;height:29px;flex-shrink:0;border-color:#9e721c;background:linear-gradient(145deg,#fff1b1,#b77a0e 90%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 2px 3px rgba(123,79,10,.2)}
+.kwa-profile-membership .kwa-membership-chip i {border:0;border-right:1px solid rgba(83,53,9,.45);border-bottom:1px solid rgba(83,53,9,.45)}
+.kwa-profile-membership .kwa-membership-chip i:nth-child(3n) {border-right:0}
+.kwa-profile-membership .kwa-membership-chip i:nth-child(n+4) {border-bottom:0}
+.kwa-profile-membership .kwa-membership-chip::after {content:"";position:absolute;inset:7px 12px;border:1px solid rgba(94,60,8,.55);border-radius:5px;background:linear-gradient(145deg,#f8d77d,#ce9c32);box-shadow:0 0 0 1px rgba(255,235,167,.35)}
+.kwa-profile-membership .kwa-gold-holder small {font-size:9px;letter-spacing:.09em;color:#64440b}
+.kwa-profile-membership .kwa-gold-holder strong {font-size:clamp(13px,4.5vw,18px);line-height:1.2;letter-spacing:.055em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4b2e08;text-shadow:0 1px 0 rgba(255,249,221,.92),0 -1px 0 rgba(100,63,11,.42)}
+.kwa-profile-membership .kwa-membership-benefit {font-size:11px;max-width:100%;padding:5px 7px}
+.kwa-profile-membership .kwa-gold-stats {padding:5px 8px;gap:5px;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));background:rgba(255,244,192,.28);border-radius:7px}
+.kwa-profile-membership .kwa-gold-stats small {font-size:9px;line-height:1.1}
+.kwa-profile-membership .kwa-gold-stats strong {font-size:16px;line-height:1.2}
+.kwa-profile-membership .kwa-membership-card-foot {font-size:9px;line-height:1.2;padding-top:6px;letter-spacing:.045em;color:#50360b}
+.kwa-profile-block.has-gold .kwa-profile-badge {grid-template-columns:48px minmax(0,1fr) 104px}
+.kwa-profile-block.has-gold .kwa-profile-chevron {justify-self:end;margin-right:35px}
+.kwa-profile-mini-gold {position:absolute;z-index:3;right:62px;top:9px;width:45px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;cursor:pointer}
+.kwa-profile-mini-gold:focus-visible {outline:2px solid #f6c84c;outline-offset:2px}
+.kwa-mini-gold-card {display:block;position:relative;width:39px;aspect-ratio:85.6 / 53.98;overflow:hidden;border:1px solid #ffe393;border-radius:5px;background:linear-gradient(135deg,#a36b12,#ffe9a1 48%,#d59b21 90%);box-shadow:0 2px 7px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.45)}
+.kwa-mini-gold-chip {position:absolute;left:4px;top:5px;width:8px;height:6px;border:1px solid #9b7326;border-radius:2px;background:linear-gradient(135deg,#fff3b6,#b9841d)}
+.kwa-mini-gold-card b {position:absolute;right:3px;top:5px;color:#654107;font:900 6px/1 Inter,sans-serif;letter-spacing:.025em}
+.kwa-mini-gold-card i {position:absolute;width:19px;left:4px;bottom:5px;height:2px;border-radius:2px;background:rgba(101,65,7,.54);box-shadow:0 3px 0 rgba(101,65,7,.27)}
+.kwa-profile-mini-gold[aria-expanded="false"] .kwa-mini-gold-card {box-shadow:0 0 0 2px rgba(246,200,76,.2),0 2px 7px rgba(0,0,0,.32)}
+.kwa-wallet-overview.kwa-wallet-compact-overview {min-height:0;padding:12px 13px 10px;display:grid;gap:8px}
+.kwa-wallet-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:center}
+.kwa-wallet-metrics.is-single {grid-template-columns:1fr}
+.kwa-wallet-metric {min-width:0;display:grid;gap:5px}
+.kwa-wallet-metric>span {font-size:11px;line-height:1.25;color:#d8c997;font-weight:700}
+.kwa-wallet-metric>span i {color:#f6c84c;margin-right:3px}
+.kwa-wallet-metric>strong {font-size:clamp(21px,7vw,27px);line-height:1.15;letter-spacing:-.03em;overflow-wrap:anywhere;margin:0;color:#fff8dc;font-variant-numeric:tabular-nums}
+.kwa-wallet-metric.kwa-wallet-earned {padding-left:12px;border-left:1px solid rgba(246,200,76,.24)}
+.kwa-wallet-earned>strong {color:#f6d56b}
+.kwa-wallet-compact-overview .kwa-wallet-value-note {margin:0;padding-top:7px;border-top:1px solid rgba(246,200,76,.18);font-size:10px;color:#cbbb86}
+@media(max-width:620px){.kwa-profile-block.has-gold .kwa-profile-badge{grid-template-columns:44px minmax(0,1fr) 100px}.kwa-profile-mini-gold{right:60px;top:7px}}
+@media(max-width:360px){.kwa-profile-block.has-gold .kwa-profile-badge{grid-template-columns:40px minmax(0,1fr) 89px;gap:6px}.kwa-profile-block.has-gold .kwa-profile-chevron{margin-right:30px}.kwa-profile-mini-gold{right:53px;top:5px;width:40px}.kwa-mini-gold-card{width:34px}.kwa-profile-membership .kwa-gold-member-card{padding:10px 12px;gap:4px}.kwa-profile-membership .kwa-membership-card-top{font-size:9px}.kwa-profile-membership .kwa-gold-holder small{font-size:8px}.kwa-profile-membership .kwa-membership-chip{width:34px;height:25px}.kwa-profile-membership .kwa-membership-chip::after{inset:6px 10px}.kwa-profile-membership .kwa-membership-benefit{font-size:10px;padding:3px 6px}.kwa-profile-membership .kwa-membership-card-foot{font-size:8px}.kwa-profile-membership .kwa-gold-stats{padding:4px 6px}.kwa-profile-membership .kwa-gold-stats strong{font-size:14px}}
+@media(max-width:290px){.kwa-profile-membership .kwa-gold-member-card{aspect-ratio:auto;min-height:170px}}
+
+/* R5: useful membership facts, hidden-until-requested card, compact checkout identity. */
+.kwa-profile-membership .kwa-gold-card-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(67px,1fr));gap:7px;align-items:start;padding-top:6px}
+.kwa-gold-card-facts>div {min-width:0;display:grid;gap:2px}
+.kwa-gold-card-facts>div:last-child {text-align:right}
+.kwa-gold-card-facts>div:nth-child(2):not(:last-child) {text-align:center}
+.kwa-gold-card-facts small {font-size:8px;line-height:1.15;letter-spacing:.04em;color:#63430d;font-weight:750}
+.kwa-gold-card-facts strong {font-size:10px;line-height:1.2;letter-spacing:.025em;color:#4a2c05;overflow-wrap:anywhere}
+.kwa-gold-checkout-card {grid-template-columns:43px minmax(0,1fr) auto;gap:9px}
+.kwa-gold-checkout-mini {display:grid;place-items:center;min-width:0}
+.kwa-gold-checkout-mini .kwa-mini-gold-card {width:40px}
+@media(max-width:360px){.kwa-gold-card-facts small{font-size:7px}.kwa-gold-card-facts strong{font-size:9px}.kwa-profile-membership .kwa-gold-card-facts{gap:5px;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}.kwa-gold-checkout-card{grid-template-columns:36px minmax(0,1fr) auto;gap:7px}.kwa-gold-checkout-mini .kwa-mini-gold-card{width:34px}}

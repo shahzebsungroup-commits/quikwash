@@ -7609,4 +7609,77 @@ html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout::after {
 #slotsContainer > .error-message .retry-btn i { color: inherit; font-size: 15px; margin: 0; }
 
 /* ===== KWIKKWASH 7 DAY INTRO ===== */
-html .booking-intro:not(.kwa-intro-playing) .booking-intro-card { padding-bottom: clamp(1.2rem, 3vw, 2rem); } html .booking-intro:not(.kwa-intro-playing) .booking-intro-card::after { display: none !important; animation: none !important; } .booking-intro.kwa-intro-playing .booking-intro-fx { animation: kwaIntroLifetime var(--intro-clean-cycle, 20s) linear 1 both; } @keyframes kwaIntroLifetime { from { opacity: 1; } to { opacity: 1; } }
+html .booking-intro:not(.kwa-intro-playing) .booking-intro-card { padding-bottom: clamp(1.2rem, 3vw, 2rem); } html .booking-intro:not(.kwa-intro-playing) .booking-intro-card::after { display: none !important; animation: none !important; } .booking-intro.kwa-intro-playing .booking-intro-fx { animation: kwaIntroLifetime var(--intro-clean-cycle, 20s) linear 1 both; } @keyframes kwaIntroLifetime { from { opacity: 1; } to { opacity: 1; } }/* Launch polish: opt-in upgrades and compact authoritative price breakdown */
+.kwa-booking-addons {margin-top:10px;border-radius:15px;overflow:hidden}
+.kwa-booking-addons>header {padding:10px 11px}
+.kwa-booking-addons>header b {font-size:.84rem;line-height:1.25}
+.kwa-booking-addons>header small {font-size:.68rem}
+.kwa-addon-list {gap:6px;padding:7px}
+.kwa-addon-row {position:relative;grid-template-columns:minmax(0,1fr) auto;gap:9px;min-height:58px;padding:9px 10px;border:1px solid rgba(246,200,76,.15);border-radius:10px;background:rgba(255,255,255,.025)}
+.kwa-addon-row:last-child {border-bottom:1px solid rgba(246,200,76,.15)}
+.kwa-addon-row.is-selected {border-color:rgba(246,200,76,.76);background:rgba(246,200,76,.09);box-shadow:inset 0 0 0 1px rgba(246,200,76,.12)}
+.kwa-addon-row:has(input:focus-visible) {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-addon-copy {gap:3px}
+.kwa-addon-copy strong {font-size:.8rem;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kwa-addon-copy small {font-size:.69rem;color:#c0bba9;display:block;overflow:visible;line-height:1.35;overflow-wrap:anywhere}
+.kwa-addon-action {display:grid;justify-items:end;gap:4px}
+.kwa-addon-action>b {font-size:.8rem;color:#f6c84c;white-space:nowrap}
+.kwa-addon-check,.kwa-addon-row.is-selected .kwa-addon-check {width:auto;min-width:64px;height:25px;padding:3px 7px;transform:none;border-radius:7px;font-size:.68rem;font-weight:750;white-space:nowrap;display:grid;place-items:center}
+.kwa-addon-added {display:none}
+.kwa-addon-row.is-selected .kwa-addon-add,.kwa-gold-offer:has(input:checked) .kwa-addon-add {display:none}
+.kwa-addon-row.is-selected .kwa-addon-added,.kwa-gold-offer:has(input:checked) .kwa-addon-added {display:inline}
+.kwa-gold-offer {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 10px;padding:11px;margin-bottom:8px;border:1px solid rgba(246,200,76,.4);border-radius:13px;background:linear-gradient(135deg,rgba(246,200,76,.16),rgba(255,255,255,.03));cursor:pointer}
+.kwa-gold-offer>input {position:absolute;opacity:0;width:1px;height:1px}
+.kwa-gold-offer:has(input:checked) {border-color:#f6c84c;box-shadow:0 0 0 1px rgba(246,200,76,.25)}
+.kwa-gold-offer:has(input:focus-visible) {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-gold-offer.is-unavailable {opacity:.65;cursor:not-allowed}
+.kwa-gold-offer.is-unavailable .kwa-gold-offer-check {display:none}
+.kwa-gold-offer-main,.kwa-gold-offer-value {display:grid;gap:2px;min-width:0}
+.kwa-gold-offer-main>small {font-weight:800;color:#f6c84c;font-size:.65rem;letter-spacing:.045em}
+.kwa-gold-offer-main>strong {font-size:clamp(1.2rem,5vw,1.6rem);line-height:1.1;color:#ffe17c;overflow-wrap:anywhere}
+.kwa-gold-offer-main>span,.kwa-gold-offer-value>small {color:#d4c9a7;font-size:.68rem}
+.kwa-gold-offer-value {text-align:right}
+.kwa-gold-offer-value>b {font-size:1.05rem;color:#fff}
+.kwa-gold-offer-check {margin-top:3px;padding:5px 7px;border-radius:7px;border:1px solid rgba(246,200,76,.55);color:#f6c84c;font-size:.7rem;font-weight:800;text-align:center}
+.kwa-gold-offer:has(input:checked) .kwa-gold-offer-check {color:#211a09;background:#f6c84c}
+.kwa-gold-offer-saving {grid-column:1/-1;display:flex;gap:6px;align-items:center;padding-top:6px;border-top:1px solid rgba(246,200,76,.18);font-size:.72rem;line-height:1.35;color:#a6edbc}
+.kwa-price-summary {padding:10px 12px;background:rgba(246,200,76,.055);border:1px solid rgba(246,200,76,.2);border-radius:12px;display:grid;gap:5px}
+.kwa-price-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}
+.kwa-price-heading strong {font-size:.78rem;color:#fff3c7}
+.kwa-price-heading small {font-size:.64rem;color:#b4a982}
+.kwa-price-row {display:flex;align-items:flex-start;justify-content:space-between;gap:9px;font-size:.75rem;color:#d5d2c5;line-height:1.35}
+.kwa-price-row>span {min-width:0;overflow-wrap:anywhere}
+.kwa-price-row>span small {display:block;font-size:.63rem;color:#aaa;margin-top:2px}
+.kwa-price-row>b {color:#fff;font-weight:650;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kwa-price-row.is-saving>b {color:#9ff1b7}
+.kwa-price-total {display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;margin-top:2px;border-top:1px solid rgba(246,200,76,.32);color:#f6c84c;font-size:.85rem;font-weight:800}
+.kwa-price-total strong {font-size:1.18rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kwa-enhance-price {width:100%;max-height:min(220px,34dvh);overflow:auto;overscroll-behavior:contain}
+.kwa-enhance-price .kwa-price-summary {padding:8px 10px;gap:3px}
+.kwa-enhance-price .kwa-price-row>span small {display:none}
+.kwa-quote-status {margin:0;padding:10px;color:#d3c99f;text-align:center;font-size:.75rem}
+.kwa-quote-status button {color:#ffe17c;background:transparent;border:0;text-decoration:underline;font:inherit;cursor:pointer}
+.kwa-enhance-box .kwa-enhance-actions {gap:6px;padding:8px 12px 10px}
+@media(max-width:360px){.kwa-addon-row {grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:8px}.kwa-gold-offer {padding:9px}.kwa-addon-copy strong {font-size:.75rem}}
+@media(max-height:500px){.kwa-enhance-price {max-height:26dvh}.kwa-enhance-box .kwa-enhance-actions {padding:6px 9px}}
+/* Keep live payable in view while the line items can scroll independently. */
+.kwa-price-lines {display:grid;gap:5px}
+.kwa-enhance-price {max-height:none;overflow:visible}
+.kwa-enhance-price .kwa-price-summary {max-height:min(220px,34dvh);display:flex;flex-direction:column}
+.kwa-enhance-price .kwa-price-lines {min-height:0;overflow:auto;overscroll-behavior:contain;gap:3px}
+.kwa-enhance-price .kwa-price-total,.kwa-enhance-price .kwa-price-heading {flex-shrink:0}
+@media(max-height:500px){.kwa-enhance-price .kwa-price-summary {max-height:30dvh}}
+
+/* R2: stable enhance shell, list scrolls independently, quote never collapses. */
+#bookingConfirmPopup .kwa-enhance-box {height:min(690px,calc(100vh - 24px));height:min(690px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);min-height:0;transition:none}
+.kwa-enhance-box .confirm-header {flex:0 0 auto}
+.kwa-enhance-box .confirm-body {flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain}
+.kwa-enhance-box .kwa-enhance-actions {flex:0 0 auto}
+.kwa-enhance-box .kwa-enhance-price {height:clamp(128px,27vh,184px);height:clamp(128px,27dvh,184px);flex:0 0 auto;min-height:0;position:relative;overflow:hidden}
+.kwa-enhance-box .kwa-enhance-price .kwa-price-summary {height:100%;max-height:none;min-height:0;box-sizing:border-box}
+.kwa-enhance-box .kwa-enhance-price .kwa-price-lines {flex:1 1 0;min-height:0;align-content:start;scrollbar-gutter:stable}
+.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-lines,.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-total {opacity:.55}
+.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-heading small {color:#ffe17c}
+.kwa-enhance-box .kwa-enhance-price>.kwa-quote-status {height:100%;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(246,200,76,.2);border-radius:12px;background:rgba(246,200,76,.055);box-sizing:border-box}
+.kwa-gold-offer-saving {min-height:29px}
+@media(max-height:500px){.kwa-enhance-box .kwa-enhance-price{height:clamp(88px,27dvh,132px)}.kwa-enhance-box .kwa-enhance-actions{padding:6px 9px}.kwa-enhance-box .confirm-header h3{font-size:.94rem}}
