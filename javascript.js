@@ -252,7 +252,7 @@ function loadTestimonials() {
           name: "Raj Sharma",
           city: "Mumbai",
           rating: 5,
-          review: "Best car wash service! Highly recommended."
+          review: "Professional doorstep service! Highly recommended."
         },
         {
           name: "Priya Patel",
@@ -264,7 +264,7 @@ function loadTestimonials() {
           name: "Amit Kumar",
           city: "Bangalore",
           rating: 4,
-          review: "Convenient doorstep service. Saves time!"
+          review: "Convenient doorstep cleaning service. Saves time!"
         }
       ];
       
@@ -294,6 +294,29 @@ function loadTestimonials() {
     });
 }
 
+function setupVisibleVideoPlayback() {
+  const video = document.querySelector(".testVideo");
+  if (!video) return;
+  video.autoplay = false;
+  let visible = !("IntersectionObserver" in window);
+  const sync = () => {
+    if (visible && !document.hidden) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  };
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      visible = entries[0].isIntersecting;
+      sync();
+    });
+    observer.observe(video);
+  }
+  document.addEventListener("visibilitychange", sync);
+  sync();
+}
+
 function setupHeroTransition() {
   const video = document.querySelector(".heroVideo");
   const img = document.querySelector(".heroImg");
@@ -305,6 +328,7 @@ function setupHeroTransition() {
   setTimeout(() => {
     video.classList.add("hide");
     img.classList.add("show");
+    setTimeout(() => video.pause(), 1300);
   }, 3000);
 }
 
@@ -369,7 +393,9 @@ function generateSessionId() {
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('service-worker.js')
+      const manifest = document.querySelector('link[rel="manifest"]');
+      const base = new URL('./', manifest?.href || document.baseURI);
+      navigator.serviceWorker.register(new URL('service-worker.js', base).href, { scope: base.pathname })
         .then(registration => {
           setInterval(() => {
             registration.update();
@@ -388,35 +414,33 @@ function setupCTAButton() {
   }
   
   ctaBtn.addEventListener("click", () => {
-    window.location.href = "/product/";
+    window.location.href = "product/";
   });
 }
 
 // ================= PROMOTIONAL POPUP =================
-function showPromoPopup() {
-  // Use a counter to allow up to 2 shows per session
-  const shownCount = parseInt(
-    sessionStorage.getItem('kwikkwash_promo_shown_count') || '0',
-    10
+function showPromoPopup(audienceKey = 'guest') {
+  const safeAudience = String(audienceKey || 'guest').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80) || 'guest';
+  const storageKey = `kwikkwash_first_offer_last_shown_${safeAudience}`;
+  const browserStorageKey = 'kwikkwash_first_offer_last_shown_browser';
+  const repeatAfterMs = 2 * 60 * 60 * 1000;
+  const lastShownAt = Math.max(
+    Number(localStorage.getItem(storageKey) || 0),
+    Number(localStorage.getItem(browserStorageKey) || 0)
   );
-
-  if (shownCount >= 2) {
-    return;
-  }
+  if (Date.now() - lastShownAt < repeatAfterMs) return false;
 
   const overlay = document.getElementById('promoPopupOverlay');
-  if (!overlay) return;
+  if (!overlay) return false;
 
   // Show overlay with animation
   overlay.style.display = 'flex';
   void overlay.offsetWidth; // force reflow
   overlay.classList.add('active');
 
-  // Increment the counter
-  sessionStorage.setItem(
-    'kwikkwash_promo_shown_count',
-    String(shownCount + 1)
-  );
+  localStorage.setItem(storageKey, String(Date.now()));
+  localStorage.setItem(browserStorageKey, String(Date.now()));
+  return true;
 }
 
 function hidePromoPopup() {
@@ -431,6 +455,11 @@ function hidePromoPopup() {
   }, 500); // matches transition duration
 }
 
+window.KwikkwashPromo = {
+  show: showPromoPopup,
+  hide: hidePromoPopup
+};
+
 function setupPromoPopup() {
   const closeBtn = document.getElementById('promoCloseBtn');
   const ctaBtn = document.getElementById('promoCtaBtn');
@@ -442,20 +471,19 @@ function setupPromoPopup() {
   if (ctaBtn) {
     ctaBtn.addEventListener('click', () => {
       hidePromoPopup();
-      // The link will navigate to /product/
+      // The relative link works both on the live domain and local folder previews.
     });
   }
 }
 
 // ================= INIT =================
 async function init() {
-  try {
-    await sendAnalytics();
-  } catch (err) {}
-  
-  setupHeroTransition();
-  loadTestimonials();
   registerServiceWorker();
+  sendAnalytics().catch(() => {});
+
+  setupHeroTransition();
+  setupVisibleVideoPlayback();
+  loadTestimonials();
   setupCTAButton();
   setupPromoPopup();
   
@@ -483,10 +511,6 @@ async function init() {
     checkPWAStatus();
   });
 
-  // Show promotional popup after 1 seconds (only up to 2 times per session)
-  setTimeout(() => {
-    showPromoPopup();
-  }, 100);
 }
 
 if (document.readyState === 'loading') {
