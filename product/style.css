@@ -3,7 +3,7 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    transition: all 0.25s ease;
+    transition: 0.25s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 :root {
@@ -446,10 +446,21 @@ body.city-selection-compact #otherCityInput {
     pointer-events: none;
 }
 
+.city-topbar-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.42rem;
+    width: min(96vw, 1080px);
+    pointer-events: none;
+}
+
 .city-topbar .city-section {
-    width: min(94vw, 820px);
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 820px;
     margin: 0;
-    padding: 0.5rem;
+    padding: 0.34rem;
     border-radius: 999px;
     border: 1px solid rgba(255, 249, 219, 0.24);
     background:
@@ -481,6 +492,166 @@ body.city-selection-compact #otherCityInput {
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     padding: 1px;
+}
+
+/* Page filters use the same premium fold language as the setup popup. */
+.city-selector .page-fold-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.city-topbar .city-selector {
+    align-items: flex-start;
+    gap: 0.42rem;
+}
+
+.city-topbar .page-fold-selector {
+    min-width: 0;
+    margin-top: 0;
+}
+
+.city-topbar .page-city-fold {
+    z-index: 5;
+    flex: 0 1 38%;
+}
+
+.city-topbar .page-service-fold {
+    z-index: 4;
+    flex: 1 1 62%;
+}
+
+.city-topbar .page-fold-selector.is-menu-open {
+    z-index: 9;
+}
+
+.city-topbar .page-fold-selector .service-fold-trigger {
+    min-height: 34px;
+    padding: 0.22rem 0.3rem 0.22rem 0.68rem;
+    border-radius: 999px;
+}
+
+.city-topbar .page-fold-selector .service-fold-trigger-label {
+    font-size: 0.74rem;
+}
+
+.city-topbar .page-fold-selector .service-fold-trigger-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+}
+
+.city-topbar .page-fold-selector.is-menu-open .service-fold-trigger {
+    border-radius: 18px 18px 9px 9px;
+}
+
+.city-topbar .page-fold-selector .service-fold-panel {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0;
+    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255,255,255,0.045);
+}
+
+.city-topbar .page-service-fold .service-fold-panel {
+    min-width: 0;
+}
+
+.city-topbar .page-fold-selector.is-menu-open .service-fold-panel {
+    margin-top: 0.36rem;
+    max-height: min(330px, calc(100vh - 5.5rem));
+}
+
+.city-topbar .city-section:has(.page-fold-selector.is-menu-open) {
+    border-radius: 24px;
+}
+
+.city-topbar #otherCityInput {
+    min-height: 40px;
+    flex: 1 1 100%;
+    padding: 0.55rem 0.82rem;
+    border-radius: 14px;
+}
+
+.city-topbar .city-selector:has(#otherCityInput[style*="block"]) {
+    flex-wrap: wrap;
+}
+
+.city-topbar .city-selector:has(#otherCityInput[style*="block"]) .page-city-fold,
+.city-topbar .city-selector:has(#otherCityInput[style*="block"]) .page-service-fold {
+    flex-basis: calc(50% - 0.21rem);
+}
+
+.city-topbar .page-fold-selector .service-fold-trigger:disabled {
+    border-color: rgba(246, 200, 76, 0.16);
+    color: rgba(255,255,255,0.58);
+    background: linear-gradient(135deg, #2c2b28, #20201f);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
+    filter: saturate(0.5);
+    cursor: not-allowed;
+    transform: none;
+}
+
+.city-topbar .page-fold-selector .service-fold-trigger:disabled .service-fold-trigger-label {
+    color: rgba(255,255,255,0.58);
+}
+
+@media (max-width: 640px) {
+    .city-topbar-layout {
+        flex-direction: column;
+        gap: 0.28rem;
+        width: min(94vw, 820px);
+    }
+
+    .city-topbar .city-section {
+        width: 100%;
+        max-width: none;
+    }
+
+    .city-topbar .city-selector {
+        flex-wrap: nowrap;
+        gap: 0.28rem;
+    }
+
+    .city-topbar .city-selector:has(#otherCityInput[style*="block"]) {
+        flex-wrap: wrap;
+    }
+
+    .city-topbar .page-city-fold,
+    .city-topbar .page-service-fold {
+        flex: 1 1 50%;
+    }
+
+    .city-topbar .page-fold-selector .service-fold-trigger {
+        min-height: 32px;
+        padding: 0.18rem 0.24rem 0.18rem 0.52rem;
+    }
+
+    .city-topbar .page-fold-selector .service-fold-trigger-label {
+        font-size: 0.7rem;
+    }
+
+    .city-topbar .page-fold-selector .service-fold-trigger-icon {
+        width: 24px;
+        height: 24px;
+    }
+
+    .city-topbar .page-city-fold .service-fold-panel {
+        width: 100%;
+    }
+
+    .city-topbar .page-service-fold .service-fold-panel {
+        width: 100%;
+    }
 }
 
 #vehicleTypeDropdown.vehicle-type-prompt,
@@ -529,11 +700,50 @@ body.city-selection-compact #otherCityInput {
 }
 
 body.city-topbar-mounted #landing {
-    padding-top: 5.1rem;
+    padding-top: calc(var(--city-topbar-height, 4.5rem) + 1rem);
+    transition: padding-top 0.38s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 body.city-topbar-mounted #booking-form {
     padding-top: 0.75rem;
+}
+
+body.direct-booking.city-topbar-mounted #booking-form {
+    position: relative;
+    min-height: 100vh;
+    padding-top: calc(var(--city-topbar-height, 4.8rem) + 1.35rem);
+    isolation: isolate;
+    transition: padding-top 0.38s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+body.direct-booking #booking-form::before,
+body.direct-booking #booking-form::after {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    width: 22rem;
+    height: 22rem;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+    opacity: 0;
+}
+
+body.direct-booking #booking-form::before {
+    top: 8%;
+    left: -10rem;
+    background: rgba(246, 200, 76, 0.14);
+}
+
+body.direct-booking #booking-form::after {
+    right: -10rem;
+    bottom: 8%;
+    background: rgba(255, 139, 0, 0.11);
+}
+
+body.direct-booking.app-ready #booking-form::before,
+body.direct-booking.app-ready #booking-form::after {
+    animation: proCleanAmbientIn 1.3s ease 0.2s forwards;
 }
 
 @media (max-width: 640px) {
@@ -543,11 +753,15 @@ body.city-topbar-mounted #booking-form {
 
     .city-topbar .city-section {
         width: calc(100vw - 0.9rem);
-        padding: 0.35rem;
+        padding: 0.26rem;
+    }
+
+    body.direct-booking.city-topbar-mounted #booking-form {
+        padding-top: calc(var(--city-topbar-height, 4.5rem) + 0.9rem);
     }
 
     body.city-topbar-mounted #landing {
-        padding-top: 4.65rem;
+        padding-top: calc(var(--city-topbar-height, 4.2rem) + 0.75rem);
     }
 }
 
@@ -679,6 +893,8 @@ body.app-ready .booking-panel {
     perspective: 1000px;
     overflow: hidden;
     font-size: 13px;
+    isolation: isolate;
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s ease, box-shadow 0.5s ease;
 }
 
 .service-card:hover {
@@ -698,8 +914,41 @@ body.app-ready .booking-panel {
     transform: scale(0.98);
 }
 
+.home-care-preview-card {
+    cursor: default;
+    border-style: dashed;
+    opacity: 0.82;
+}
+
+.home-care-preview-card:hover,
+.home-care-preview-card:active {
+    border-color: var(--border-light);
+    box-shadow: none;
+    transform: none;
+}
+
+.preview-badge {
+    padding: 0.25rem 0.45rem;
+    border: 1px solid var(--primary);
+    border-radius: 999px;
+    color: var(--primary);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.home-care-preview-detail {
+    margin-top: 0.45rem;
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    line-height: 1.35;
+}
+
 .service-card-inner {
     position: relative;
+    z-index: 1;
     width: 100%;
     height: 100%;
     transition: transform var(--transition-flip);
@@ -864,9 +1113,10 @@ body.app-ready .booking-panel {
     backdrop-filter: blur(6px);
     border: 1px solid rgba(246, 200, 76, 0.35);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     line-height: 1;  
     flex-shrink: 0;
+    z-index: 8;
 }
 
 .info-btn:focus {
@@ -1233,7 +1483,15 @@ body.app-ready .booking-panel {
 
 @media (max-width: 768px) {
     .slots-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        min-width: 0;
+        width: 100%;
+    }
+
+    .slot-card,
+    .slot-tabs,
+    .tab-btn {
+        min-width: 0;
     }
 }
 
@@ -1244,7 +1502,7 @@ body.app-ready .booking-panel {
     border-radius: var(--radius-lg);
     padding: 0.75rem 0.25rem;
     cursor: pointer;
-    transition: all var(--transition-base);
+    transition: var(--transition-base); transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1404,7 +1662,7 @@ body.app-ready .booking-panel {
     color: black;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .slot-popup-content button:hover {
@@ -1502,48 +1760,6 @@ body.app-ready .booking-panel {
 
 .form-input:hover {
     border-color: var(--primary);
-}
-
-/* ===== CAPTCHA ===== */
-.captcha-container {
-    background: var(--bg-input);
-    border-radius: var(--radius-lg);
-    padding: 1rem;
-    margin: 1rem 0;
-    border: 1px solid var(--border-gold);
-}
-
-.captcha-display {
-    background: var(--bg-dark);
-    padding: 1rem;
-    border-radius: var(--radius-lg);
-    font-family: monospace;
-    font-size: 1.5rem;
-    letter-spacing: 0.5rem;
-    text-align: center;
-    color: var(--primary);
-    border: 2px dashed var(--border-gold);
-    flex: 1;
-}
-
-.refresh-btn {
-    background: var(--primary-soft);
-    border: 1px solid var(--primary);
-    border-radius: var(--radius-lg);
-    padding: 0.875rem;
-    color: var(--primary);
-    cursor: pointer;
-    transition: var(--transition-base);
-}
-
-.refresh-btn:hover {
-    background: var(--primary);
-    color: var(--bg-dark);
-    transform: rotate(180deg);
-}
-
-.refresh-btn:active {
-    transform: scale(0.95);
 }
 
 /* ===== NEXT BUTTON ===== */
@@ -1743,6 +1959,8 @@ body.app-ready .booking-panel {
     text-align: center;
     max-width: 400px;
     width: 90%;
+    max-height: min(92vh, 760px);
+    overflow-y: auto;
     border: 2px solid transparent;
     border-image: linear-gradient(135deg, var(--primary), var(--primary-light));
     border-image-slice: 1;
@@ -1772,7 +1990,7 @@ body.app-ready .booking-panel {
     color: black;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     min-width: 140px;
 }
 
@@ -1909,29 +2127,54 @@ body.app-ready .booking-panel {
 
 /* ===== MOBILE RESPONSIVE FIXES ===== */
 @media (max-width: 768px) {
+    #booking-form,
+    #booking-form .container,
+    #booking-form .services-panel,
+    #booking-form .booking-panel,
+    #booking-form .slots-section,
+    #booking-form #slotsContainer,
+    #booking-form .slots-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    #booking-form .container,
+    #booking-form .services-panel,
+    #booking-form .booking-panel {
+        width: 100%;
+    }
+
     .services-grid {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
     }
 
     .service-card {
-        aspect-ratio: auto;
+        min-width: 0;
+        aspect-ratio: 0.86 / 1;
         height: auto;
         display: block;
-        padding: 14px;
+        padding: 0;
+        font-size: 11px;
+    }
+
+    .service-card.selected {
+        transform: none;
     }
 
     .service-card-inner {
-        height: auto;
+        width: 100%;
+        height: 100%;
         transform: none !important;
     }
 
     .service-card-front,
     .service-card-back {
-        position: relative;
-        height: auto;
-        transform: none;
-        backface-visibility: visible;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
     }
 
     .service-card.flipped .service-card-inner {
@@ -1939,26 +2182,166 @@ body.app-ready .booking-panel {
     }
 
     .service-card-front {
-        flex-direction: row;
-        align-items: center;
-        gap: 14px;
-        position: relative;
-        padding: 12px 12px 36px;
-        height: auto;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: space-between;
+        gap: 0.35rem;
+        padding: 8px 8px 24px;
+        transform: rotateY(0deg);
+    }
+
+    .service-card-back {
+        padding: 8px;
+        transform: rotateY(180deg);
+    }
+
+    .service-card-front > .service-header {
+        flex: 0 0 auto;
+        margin-bottom: 0.2rem;
+    }
+
+    .service-card-front > div:not(.service-header) {
+        min-width: 0;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: flex-end;
     }
 
     .service-icon {
-        width: 48px;
-        height: 48px;
-        font-size: 24px;
+        width: 32px;
+        height: 32px;
+        margin-right: 0;
+        border-radius: 10px;
+        font-size: 18px;
+    }
+
+    .service-checkbox {
+        width: 18px;
+        height: 18px;
     }
 
     .service-name {
-        font-size: 15px;
+        margin-bottom: 0.18rem;
+        font-size: 0.7rem;
+        line-height: 1.18;
     }
 
     .service-price {
+        font-size: 0.82rem;
+        line-height: 1.2;
+    }
+
+    .service-duration {
+        gap: 0.18rem;
+        margin: 0.18rem 0 0;
+        font-size: 0.6rem;
+        line-height: 1.2;
+    }
+
+    .info-btn {
+        right: 5px;
+        bottom: 5px;
+        width: 20px;
+        height: 20px;
+        font-size: 10px;
+    }
+
+    .preview-badge {
+        padding: 0.2rem 0.32rem;
+        font-size: 0.53rem;
+    }
+
+    .home-care-preview-detail {
+        margin-top: 0.25rem;
+        font-size: 0.6rem;
+        line-height: 1.25;
+    }
+}
+
+.booking-notification-prompt {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 2px;
+    padding: 11px;
+    color: #f4edda;
+    text-align: left;
+    border: 1px solid rgba(246, 200, 76, .34);
+    border-radius: 13px;
+    background: linear-gradient(135deg, rgba(246,200,76,.13), rgba(20,20,20,.92));
+}
+.booking-notification-prompt[hidden] { display: none; }
+.booking-notification-icon { display: grid; place-items: center; width: 38px; height: 38px; color: #211903; border-radius: 11px; background: linear-gradient(145deg,#ffe486,#e9b42b); }
+.booking-notification-copy { min-width: 0; }
+.booking-notification-copy strong, .booking-notification-copy small { display: block; }
+.booking-notification-copy strong { font-size: 12px; line-height: 1.25; }
+.booking-notification-copy small { margin-top: 3px; color: #aaa28f; font-size: 9px; line-height: 1.4; }
+.booking-notification-prompt > button { min-height: 34px; padding: 8px 10px; color: #171208; border: 0; border-radius: 9px; background: #f6c84c; font-size: 9px; font-weight: 850; cursor: pointer; white-space: nowrap; }
+.booking-notification-prompt > button:disabled { opacity: .65; cursor: wait; }
+.booking-notification-prompt.is-on { border-color: rgba(93,213,126,.35); background: rgba(47,126,68,.13); }
+.booking-notification-prompt.is-on .booking-notification-icon { color: #102417; background: #83e49d; }
+.booking-notification-prompt.is-blocked { border-color: rgba(235,126,118,.3); background: rgba(137,49,43,.12); }
+.booking-notification-prompt.is-blocked .booking-notification-icon { color: #3b1715; background: #ee918b; }
+
+@media (max-width: 430px) {
+    .success-popup { padding: 1.25rem; }
+    .success-popup .popup-btn { flex: 1; min-width: 0; padding-inline: 12px; }
+    .booking-notification-prompt { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; }
+    .booking-notification-icon { width: 34px; height: 34px; }
+    .booking-notification-prompt > button { grid-column: 1 / -1; width: 100%; }
+}
+
+/* Move to three columns immediately after standard narrow-phone widths. */
+@media (min-width: 430px) and (max-width: 768px) {
+    .services-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .service-card {
+        aspect-ratio: 1 / 1;
+    }
+}
+
+/* Extra-compact card details where three columns have just become viable. */
+@media (min-width: 430px) and (max-width: 559px) {
+    .service-card {
+        aspect-ratio: 0.86 / 1;
+    }
+
+    .service-card-front {
+        padding: 6px 6px 21px;
+    }
+
+    .service-icon {
+        width: 28px;
+        height: 28px;
         font-size: 16px;
+    }
+
+    .service-checkbox {
+        width: 16px;
+        height: 16px;
+    }
+
+    .service-name {
+        font-size: 0.62rem;
+    }
+
+    .service-price {
+        font-size: 0.74rem;
+    }
+
+    .service-duration {
+        font-size: 0.54rem;
+    }
+
+    .info-btn {
+        width: 18px;
+        height: 18px;
+        font-size: 9px;
     }
 }
 /* ===== SLOT CARD TEXT LAYOUT ===== */
@@ -1996,7 +2379,7 @@ body.app-ready .booking-panel {
     border-radius: var(--radius-lg);
     padding: 0.5rem 0.25rem;
     cursor: pointer;
-    transition: all var(--transition-base);
+    transition: var(--transition-base); transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2160,6 +2543,9 @@ body.app-ready .booking-panel {
     box-shadow: var(--shadow-lg), var(--shadow-glow);
     animation: scaleIn 0.3s ease;
     overflow: hidden;
+    max-height: min(92dvh, 820px);
+    display: flex;
+    flex-direction: column;
 }
 
 .confirm-header {
@@ -2179,6 +2565,8 @@ body.app-ready .booking-panel {
 
 .confirm-body {
     padding: 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .confirm-detail-row {
@@ -2214,6 +2602,61 @@ body.app-ready .booking-panel {
 .confirm-highlight {
     color: var(--primary);
     font-weight: 700;
+}
+
+.confirm-saving-row .confirm-value {
+    color: #8cffb0;
+}
+
+.confirm-fee-row .confirm-value { color: #ffe17d; }
+
+.confirm-membership-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0 0 0.35rem;
+    padding: 0.8rem;
+    border: 1px solid rgba(246, 200, 76, 0.34);
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(246,200,76,.12), rgba(255,255,255,.025));
+    cursor: pointer;
+}
+.confirm-membership-choice.is-selected { border-color: #f6c84c; box-shadow: 0 0 0 2px rgba(246,200,76,.1); }
+.confirm-membership-choice > input { position: absolute; opacity: 0; pointer-events: none; }
+.confirm-membership-check { display: grid; place-items: center; width: 22px; height: 22px; color: transparent; border: 1px solid #716539; border-radius: 7px; background: #14130e; }
+.confirm-membership-choice input:checked + .confirm-membership-check { color: #17130a; border-color: #f6c84c; background: #f6c84c; }
+.confirm-membership-copy { min-width: 0; }
+.confirm-membership-copy small, .confirm-membership-copy strong, .confirm-membership-copy em { display: block; }
+.confirm-membership-copy small { color: #f6c84c; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.confirm-membership-copy strong { margin-top: .15rem; color: #fff6d3; font-size: .86rem; overflow-wrap: anywhere; }
+.confirm-membership-copy em { margin-top: .2rem; color: #b9ae87; font-size: .7rem; font-style: normal; line-height: 1.35; }
+.confirm-membership-info { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: #f6c84c; border: 1px solid rgba(246,200,76,.35); border-radius: 50%; background: rgba(246,200,76,.08); cursor: pointer; }
+.confirm-membership-pitch { margin: 0 0 .75rem; color: #a89f82; font-size: .7rem; line-height: 1.45; }
+.confirm-welcome-note { color: #ffe9a2; border-color: rgba(246,200,76,.28); background: rgba(246,200,76,.09); }
+.confirm-welcome-note i { margin-right: .35rem; color: #f6c84c; }
+
+.confirm-payable-row {
+    margin-top: 0.35rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(246, 200, 76, 0.45);
+}
+
+.confirm-payable-row .confirm-label,
+.confirm-payable-row .confirm-value {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.confirm-wallet-note {
+    margin-top: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid rgba(140, 255, 176, 0.28);
+    border-radius: var(--radius-lg);
+    background: rgba(36, 139, 77, 0.12);
+    color: #b9f7cd;
+    font-size: 0.8rem;
+    line-height: 1.45;
 }
 
 .confirm-note {
@@ -2404,7 +2847,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    transition: all 0.3s ease;
+    transition: 0.3s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-select-btn:hover {
@@ -2477,7 +2920,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    transition: all 0.2s;
+    transition: 0.2s; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-popup-close:hover {
@@ -2525,7 +2968,7 @@ body.app-ready .booking-panel {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: all 0.3s ease;
+    transition: 0.3s ease; transition-property: transform, opacity, color, background-color, background-position, background-size, border-color, border-radius, box-shadow, text-shadow, filter, backdrop-filter, outline-color, fill, stroke, visibility;
 }
 
 .map-confirm-btn:hover {
@@ -2978,6 +3421,19 @@ body.app-loading > *:not(.app-loader) {
     text-align: center;
 }
 
+.app-loader-brand {
+    color: var(--text-gold);
+    font-size: clamp(1.35rem, 4vw, 1.8rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: linear-gradient(90deg, #b77b0a, #ffeaa0, #f6c84c, #fff6c8, #b77b0a);
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: loaderBrandShine 2.1s linear infinite;
+}
+
 .app-loader-title {
     color: var(--text-gold);
     font-size: 1.05rem;
@@ -3009,6 +3465,23 @@ body.app-loading > *:not(.app-loader) {
     }
 }
 
+@keyframes loaderBrandShine {
+    to {
+        background-position: 240% center;
+    }
+}
+
+@keyframes proCleanAmbientIn {
+    from {
+        opacity: 0;
+        transform: scale(0.72);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
 /* ===== LOCATION + GOOGLE MAPS OVERRIDES ===== */
 .location-popup {
     display: none;
@@ -3028,7 +3501,8 @@ body.app-loading > *:not(.app-loader) {
 }
 
 .location-popup-content {
-    width: min(92vw, 460px);
+    width: min(94vw, 500px);
+    max-height: calc(100dvh - 1.5rem);
     background:
         radial-gradient(circle at top right, rgba(246, 200, 76, 0.12), transparent 34%),
         linear-gradient(180deg, rgba(26, 26, 26, 0.98), rgba(12, 12, 12, 0.98));
@@ -3048,23 +3522,9 @@ body.app-loading > *:not(.app-loader) {
 }
 
 .location-popup-header {
-    padding-top: 1.1rem;
-    padding-bottom: 0.75rem;
+    padding-top: 0.85rem;
+    padding-bottom: 0.65rem;
     border-bottom: 1px solid rgba(246, 200, 76, 0.16);
-}
-
-.location-popup-badge {
-    display: inline-flex;
-    align-items: center;
-    margin-bottom: 0.75rem;
-    padding: 0.35rem 0.7rem;
-    border-radius: 999px;
-    background: rgba(246, 200, 76, 0.12);
-    color: var(--text-gold);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
 }
 
 .location-popup-header h3 {
@@ -3072,13 +3532,77 @@ body.app-loading > *:not(.app-loader) {
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
+}
+
+.location-progress {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+}
+
+.location-progress-step {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    padding: 0.38rem 0.62rem;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px;
+    color: rgba(255,255,255,0.54);
+    background: rgba(255,255,255,0.025);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    transition: color 0.28s ease, background 0.28s ease, border-color 0.28s ease, opacity 0.28s ease;
+}
+
+.location-progress-step.is-active {
+    border-color: rgba(246, 200, 76, 0.72);
+    color: #17120a;
+    background: linear-gradient(135deg, #fff1b0, #f6c84c);
+    box-shadow: 0 7px 20px rgba(246, 200, 76, 0.13);
+}
+
+.location-progress-step.is-complete {
+    border-color: rgba(246, 200, 76, 0.34);
+    color: #f6c84c;
+    background: rgba(246, 200, 76, 0.08);
+}
+
+.location-progress-step.is-locked {
+    border-color: rgba(246, 200, 76, 0.1);
+    color: rgba(255,255,255,0.42);
+    background: rgba(255,255,255,0.028);
+    opacity: 1;
+}
+
+.location-progress-arrow {
+    color: rgba(255,255,255,0.3);
+    font-size: 0.58rem;
+    transition: color 0.28s ease;
+}
+
+.location-progress-step.is-complete + .location-progress-arrow {
+    color: rgba(246, 200, 76, 0.7);
 }
 
 .location-popup-body {
-    padding: 1rem 1.25rem 0.5rem;
+    padding: 0.68rem 1.25rem 0.45rem;
     color: var(--text-secondary);
-    line-height: 1.7;
+    line-height: 1.45;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: center;
+}
+
+.location-popup-content,
+.city-topbar .page-fold-selector {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
 }
 
 .location-popup-form {
@@ -3087,10 +3611,10 @@ body.app-loading > *:not(.app-loader) {
 
 .location-popup-form .city-select {
     width: 100%;
-    padding: 0.9rem 1rem;
+    padding: 0.72rem 0.9rem;
     border: 1px solid rgba(246, 200, 76, 0.22);
-    border-radius: 16px;
-    font-size: 0.96rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
     color: var(--text-primary);
     background: rgba(20, 20, 20, 0.95);
     outline: none;
@@ -3103,6 +3627,378 @@ body.app-loading > *:not(.app-loader) {
 
 .location-popup-form #locationPopupVehicleTypeSelect {
     margin-top: 0.75rem;
+}
+
+.location-popup-form #locationPopupCitySelect.city-fold-native,
+.location-popup-form #locationPopupVehicleTypeSelect.service-fold-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.service-fold-selector {
+    position: relative;
+    margin-top: 0.75rem;
+    z-index: 3;
+}
+
+.city-fold-selector {
+    margin-top: 0;
+}
+
+.city-fold-panel .service-fold-option:first-child {
+    border-top: 0;
+}
+
+.city-fold-selector.is-menu-open .city-fold-panel,
+.service-fold-group.is-direct {
+    border-color: rgba(246, 200, 76, 0.34);
+    background:
+        radial-gradient(circle at 92% 8%, rgba(246, 200, 76, 0.07), transparent 34%),
+        rgba(246, 200, 76, 0.035);
+    box-shadow: inset 3px 0 0 rgba(246, 200, 76, 0.78), inset 0 1px 0 rgba(255,255,255,0.035);
+}
+
+.service-fold-trigger {
+    width: 100%;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.55rem 0.68rem 0.55rem 0.9rem;
+    border: 1px solid rgba(246, 200, 76, 0.42);
+    border-radius: 17px;
+    color: #16120a;
+    background:
+        linear-gradient(115deg, rgba(255,255,255,0.7), transparent 32%),
+        linear-gradient(135deg, #fff1b0 0%, #f6c84c 56%, #e6aa21 100%);
+    box-shadow: 0 10px 28px rgba(246, 200, 76, 0.12), inset 0 1px 0 rgba(255,255,255,0.75);
+    cursor: pointer;
+    text-align: left;
+    transition: border-radius 0.28s ease, transform 0.22s ease, box-shadow 0.28s ease;
+}
+
+.service-fold-trigger:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 34px rgba(246, 200, 76, 0.2), inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.service-fold-trigger-label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    color: #17120a;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.service-fold-trigger-icon {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid rgba(50, 35, 4, 0.16);
+    border-radius: 12px;
+    background: rgba(20, 14, 4, 0.08);
+    transition: transform 0.32s ease, background 0.25s ease;
+}
+
+.service-fold-selector.is-menu-open .service-fold-trigger {
+    border-radius: 17px 17px 8px 8px;
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.36), 0 0 26px rgba(246, 200, 76, 0.12);
+}
+
+.service-fold-selector.is-menu-open .service-fold-trigger-icon {
+    transform: rotate(180deg);
+    background: rgba(20, 14, 4, 0.14);
+}
+
+.service-fold-panel {
+    display: block;
+    position: relative;
+    max-height: 0;
+    margin-top: 0;
+    padding: 0 0.42rem;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border: 0 solid rgba(246, 200, 76, 0.32);
+    border-radius: 14px;
+    background:
+        radial-gradient(circle at 88% 4%, rgba(246, 200, 76, 0.13), transparent 30%),
+        linear-gradient(160deg, rgba(29, 29, 28, 0.995), rgba(10, 10, 10, 0.995));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.045);
+    scrollbar-color: rgba(246, 200, 76, 0.55) transparent;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition:
+        max-height 0.38s cubic-bezier(0.22, 0.8, 0.24, 1),
+        margin-top 0.32s ease,
+        padding 0.32s ease,
+        opacity 0.22s ease,
+        transform 0.32s ease;
+}
+
+.service-fold-selector.is-menu-open.is-scroll-ready .service-fold-panel {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.service-fold-selector.is-menu-open .service-fold-panel {
+    max-height: min(260px, 42vh);
+    margin-top: 0.42rem;
+    padding: 0.42rem;
+    border-width: 1px;
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+.service-fold-group + .service-fold-group,
+.service-fold-other {
+    margin-top: 0.32rem;
+}
+
+.service-fold-group {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(246, 200, 76, 0.42) transparent;
+    border: 1px solid rgba(255,255,255,0.075);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.025);
+    transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.service-fold-group.is-open {
+    border-color: rgba(246, 200, 76, 0.34);
+    background: rgba(246, 200, 76, 0.04);
+    box-shadow: inset 3px 0 0 rgba(246, 200, 76, 0.78);
+}
+
+.service-fold-group-trigger {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 0.58rem;
+    padding: 0.45rem 0.58rem;
+    border: 0;
+    color: #f5f5f5;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+}
+
+.service-fold-group-icon {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid rgba(246, 200, 76, 0.22);
+    border-radius: 10px;
+    color: #f6c84c;
+    background: linear-gradient(145deg, rgba(246,200,76,0.16), rgba(246,200,76,0.035));
+}
+
+.service-fold-group-copy {
+    min-width: 0;
+    display: grid;
+    gap: 0.08rem;
+    flex: 1;
+}
+
+.service-fold-group-copy strong {
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.service-fold-count {
+    min-width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    color: #171108;
+    background: #f6c84c;
+    font-size: 0.7rem;
+    font-weight: 900;
+}
+
+.service-fold-chevron {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.7rem;
+    transition: transform 0.28s ease, color 0.28s ease;
+}
+
+.service-fold-group.is-open .service-fold-chevron {
+    transform: rotate(180deg);
+    color: #f6c84c;
+}
+
+.service-fold-options-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.34s cubic-bezier(0.22, 0.75, 0.24, 1);
+}
+
+.service-fold-group.is-open .service-fold-options-wrap {
+    grid-template-rows: 1fr;
+}
+
+.service-fold-options {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.service-fold-group .service-fold-options {
+    padding: 0 0.42rem;
+    transition: padding 0.3s ease;
+}
+
+.service-fold-group.is-open .service-fold-options {
+    padding: 0.05rem 0.42rem 0.38rem;
+}
+
+.service-fold-option {
+    width: 100%;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0.54rem;
+    border: 0;
+    border-top: 1px solid rgba(255,255,255,0.055);
+    color: rgba(255,255,255,0.82);
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0;
+    transition: color 0.2s ease, background 0.2s ease, padding-left 0.2s ease;
+}
+
+.service-fold-option:hover,
+.service-fold-option:focus-visible {
+    padding-left: 0.72rem;
+    color: #fff;
+    background: linear-gradient(90deg, rgba(246,200,76,0.13), transparent);
+    outline: none;
+}
+
+.service-fold-option-check {
+    width: 19px;
+    height: 19px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 7px;
+    color: transparent;
+    font-size: 0.63rem;
+}
+
+.service-fold-option.is-selected {
+    color: #f6c84c;
+    font-weight: 700;
+    background: linear-gradient(90deg, rgba(246,200,76,0.13), transparent);
+}
+
+.service-fold-option.is-selected .service-fold-option-check {
+    border-color: #f6c84c;
+    color: #171108;
+    background: #f6c84c;
+}
+
+.service-fold-direct-mark {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    color: rgba(255,255,255,0.55);
+    font-size: 0.68rem;
+    transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.service-fold-group.is-direct:hover .service-fold-direct-mark {
+    color: #f6c84c;
+    transform: translateX(2px);
+}
+
+.service-fold-group.is-direct.is-selected {
+    border-color: rgba(246, 200, 76, 0.48);
+    background: rgba(246, 200, 76, 0.08);
+    box-shadow: inset 3px 0 0 rgba(246, 200, 76, 0.78);
+}
+
+.service-fold-group.is-direct.is-selected .service-fold-direct-mark {
+    color: #171108;
+    background: #f6c84c;
+}
+
+.service-fold-group.is-direct.is-selected .service-fold-direct-mark i::before {
+    content: "\f00c";
+}
+
+.service-fold-other {
+    padding: 0.55rem;
+    border-top: 1px solid rgba(246,200,76,0.16);
+}
+
+.service-fold-other-title {
+    padding: 0.2rem 0.68rem 0.35rem;
+    color: rgba(246,200,76,0.72);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+@keyframes serviceFoldPanelIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 520px) {
+    .service-fold-selector.is-menu-open .service-fold-panel {
+        max-height: min(230px, 40vh);
+    }
+
+    .service-fold-trigger {
+        min-height: 48px;
+    }
+
+    .location-progress {
+        gap: 0.22rem;
+    }
+
+    .location-progress-step {
+        min-height: 27px;
+        gap: 0.28rem;
+        padding: 0.3rem 0.44rem;
+        font-size: 0.64rem;
+    }
+
+    .location-progress-arrow {
+        font-size: 0.5rem;
+    }
 }
 
 .location-popup-form .city-select:focus {
@@ -3125,12 +4021,262 @@ body.app-loading > *:not(.app-loader) {
 .location-popup-actions {
     display: flex;
     gap: 0.75rem;
-    padding-top: 1rem;
-    padding-bottom: 1.25rem;
+    padding-top: 0.72rem;
+    padding-bottom: 0.85rem;
 }
 
 .location-popup-actions .confirm-btn {
     width: 100%;
+}
+
+/* One visual language for the popup's three primary controls. */
+.location-popup-form #locationPopupCitySelect,
+.location-popup-form #locationPopupOtherCity,
+.location-popup-form .service-fold-trigger,
+.location-popup-actions .confirm-btn.confirm {
+    min-height: 50px;
+    border: 1px solid rgba(246, 200, 76, 0.5);
+    border-radius: 14px;
+    color: #17120a;
+    background:
+        linear-gradient(115deg, rgba(255,255,255,0.68), transparent 32%),
+        linear-gradient(135deg, #fff1b0 0%, #f6c84c 56%, #e6aa21 100%);
+    box-shadow: 0 9px 24px rgba(246, 200, 76, 0.11), inset 0 1px 0 rgba(255,255,255,0.72);
+    font-size: 0.88rem;
+    font-weight: 800;
+    transition: transform 0.22s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.location-popup-form #locationPopupCitySelect,
+.location-popup-form #locationPopupOtherCity {
+    padding-left: 0.9rem;
+    padding-right: 2.35rem;
+}
+
+.location-popup-form #locationPopupCitySelect {
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M2 2l5 5 5-5' fill='none' stroke='%2317120a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+        linear-gradient(115deg, rgba(255,255,255,0.68), transparent 32%),
+        linear-gradient(135deg, #fff1b0 0%, #f6c84c 56%, #e6aa21 100%);
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    background-position: right 0.95rem center, 0 0, 0 0;
+    background-size: 12px 8px, auto, auto;
+}
+
+.location-popup-form #locationPopupCitySelect option {
+    color: #f5f5f5;
+    background: #171717;
+}
+
+.location-popup-form #locationPopupOtherCity::placeholder {
+    color: rgba(23, 18, 10, 0.62);
+}
+
+.location-popup-form #locationPopupCitySelect:hover,
+.location-popup-form #locationPopupOtherCity:hover,
+.location-popup-form .service-fold-trigger:hover,
+.location-popup-actions .confirm-btn.confirm:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 225, 132, 0.82);
+    box-shadow: 0 13px 30px rgba(246, 200, 76, 0.18), inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.location-popup-form #locationPopupCitySelect:focus,
+.location-popup-form #locationPopupOtherCity:focus,
+.location-popup-form .service-fold-trigger:focus-visible,
+.location-popup-actions .confirm-btn.confirm:focus-visible {
+    outline: none;
+    border-color: #ffe184;
+    box-shadow: 0 0 0 3px rgba(246, 200, 76, 0.16), 0 13px 30px rgba(246, 200, 76, 0.16);
+}
+
+.location-popup-actions .confirm-btn.confirm:active,
+.location-popup-form .service-fold-trigger:active {
+    transform: scale(0.985);
+}
+
+.location-popup-form .service-fold-trigger:disabled,
+.location-popup-actions .confirm-btn.confirm:disabled {
+    border-color: rgba(246, 200, 76, 0.16);
+    color: rgba(255,255,255,0.58);
+    background:
+        linear-gradient(115deg, rgba(255,255,255,0.035), transparent 34%),
+        linear-gradient(135deg, #2c2b28, #20201f);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
+    opacity: 1;
+    filter: saturate(0.5);
+    cursor: not-allowed;
+    transform: none;
+}
+
+.location-popup-form .service-fold-trigger:disabled .service-fold-trigger-label {
+    color: rgba(255,255,255,0.58);
+}
+
+.location-popup-form .service-fold-trigger:disabled .service-fold-trigger-icon {
+    border-color: rgba(246, 200, 76, 0.1);
+    color: rgba(255,255,255,0.34);
+    background: rgba(255,255,255,0.025);
+}
+
+.location-popup-form .service-fold-trigger:disabled:hover,
+.location-popup-actions .confirm-btn.confirm:disabled:hover {
+    border-color: rgba(246, 200, 76, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
+    transform: none;
+}
+
+@property --popup-action-orbit {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.location-popup .is-next-action,
+.city-topbar .is-next-action,
+.location-progress-step.is-active {
+    --popup-action-orbit: 0deg;
+    position: relative;
+    isolation: isolate;
+}
+
+.location-popup .is-next-action:not(.service-fold-panel),
+.city-topbar .is-next-action:not(.service-fold-panel),
+.location-progress-step.is-active {
+    overflow: visible;
+}
+
+.location-popup .is-next-action::before,
+.city-topbar .is-next-action::before,
+.location-progress-step.is-active::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: 2;
+    padding: 2px;
+    border-radius: inherit;
+    background: conic-gradient(
+        from var(--popup-action-orbit),
+        transparent 0deg 276deg,
+        rgba(142, 234, 255, 0.3) 294deg,
+        rgba(235, 253, 255, 1) 316deg,
+        #ffe06d 338deg,
+        transparent 358deg 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0;
+    filter: drop-shadow(0 0 5px rgba(226, 252, 255, 0.32)) drop-shadow(0 0 8px rgba(246, 200, 76, 0.24));
+    animation: popupActionOrbit 4.4s linear infinite;
+}
+
+.location-popup .is-next-action::after,
+.city-topbar .is-next-action::after,
+.location-progress-step.is-active::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    width: 12px;
+    height: 12px;
+    left: 9%;
+    top: 2px;
+    background: linear-gradient(135deg, #e8fbff 8%, #fff 42%, #f6c84c 74%, #8eeaff 100%);
+    clip-path: polygon(50% 0%, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0% 50%, 39% 38%);
+    filter: drop-shadow(0 0 5px rgba(225, 252, 255, 1)) drop-shadow(0 0 10px rgba(246, 200, 76, 0.94));
+    pointer-events: none;
+    opacity: 0;
+    animation: popupFlapStar 4.4s linear infinite;
+}
+
+.location-progress-step.is-active::after {
+    width: 9px;
+    height: 9px;
+}
+
+.location-popup .is-next-action:not(.service-fold-panel)::before,
+.city-topbar .is-next-action:not(.service-fold-panel)::before,
+.location-progress-step.is-active::before {
+    inset: -2px;
+}
+
+.location-popup .is-next-action:not(.service-fold-panel)::after,
+.city-topbar .is-next-action:not(.service-fold-panel)::after,
+.location-progress-step.is-active::after {
+    top: -5px;
+    animation-name: popupOuterStar;
+}
+
+.service-fold-panel.is-next-action::before {
+    inset: 2px;
+    filter: none;
+}
+
+.service-fold-panel.is-next-action::after {
+    width: 10px;
+    height: 10px;
+    filter: drop-shadow(0 0 4px rgba(225, 252, 255, 0.94)) drop-shadow(0 0 7px rgba(246, 200, 76, 0.82));
+    animation-name: popupPanelStar;
+}
+
+@keyframes popupActionOrbit {
+    0% { --popup-action-orbit: 0deg; opacity: 0; }
+    4% { opacity: 1; }
+    72% { opacity: 1; }
+    78% { --popup-action-orbit: 360deg; opacity: 0; }
+    100% { --popup-action-orbit: 360deg; opacity: 0; }
+}
+
+@keyframes popupFlapStar {
+    0% { left: 9%; top: 2px; opacity: 0; rotate: 0deg; scale: 0.55; }
+    4% { opacity: 1; scale: 1; }
+    16% { left: calc(100% - 13px); top: 2px; rotate: 130deg; }
+    23% { left: calc(100% - 13px); top: 45%; rotate: 210deg; scale: 1.16; }
+    36% { left: calc(100% - 13px); top: calc(100% - 13px); rotate: 310deg; }
+    48% { left: 45%; top: calc(100% - 13px); rotate: 430deg; scale: 1.12; }
+    62% { left: 2px; top: calc(100% - 13px); rotate: 525deg; }
+    71% { left: 2px; top: 35%; opacity: 1; rotate: 610deg; }
+    78% { left: 9%; top: 2px; opacity: 0; rotate: 720deg; scale: 0.45; }
+    100% { left: 9%; top: 2px; opacity: 0; rotate: 720deg; scale: 0.45; }
+}
+
+@keyframes popupOuterStar {
+    0% { left: 9%; top: -5px; opacity: 0; rotate: 0deg; scale: 0.55; }
+    4% { opacity: 1; scale: 1; }
+    16% { left: calc(100% - 7px); top: -5px; rotate: 130deg; }
+    23% { left: calc(100% - 6px); top: 45%; rotate: 210deg; scale: 1.16; }
+    36% { left: calc(100% - 6px); top: calc(100% - 7px); rotate: 310deg; }
+    48% { left: 45%; top: calc(100% - 6px); rotate: 430deg; scale: 1.12; }
+    62% { left: -5px; top: calc(100% - 6px); rotate: 525deg; }
+    71% { left: -5px; top: 35%; opacity: 1; rotate: 610deg; }
+    78% { left: 9%; top: -5px; opacity: 0; rotate: 720deg; scale: 0.45; }
+    100% { left: 9%; top: -5px; opacity: 0; rotate: 720deg; scale: 0.45; }
+}
+
+@keyframes popupPanelStar {
+    0% { left: 10px; top: 8px; opacity: 0; rotate: 0deg; scale: 0.55; }
+    4% { opacity: 1; scale: 1; }
+    16% { left: calc(100% - 19px); top: 8px; rotate: 130deg; }
+    23% { left: calc(100% - 19px); top: 45%; rotate: 210deg; scale: 1.14; }
+    36% { left: calc(100% - 19px); top: calc(100% - 19px); rotate: 310deg; }
+    48% { left: 45%; top: calc(100% - 19px); rotate: 430deg; scale: 1.1; }
+    62% { left: 8px; top: calc(100% - 19px); rotate: 525deg; }
+    71% { left: 8px; top: 35%; opacity: 1; rotate: 610deg; }
+    78% { left: 10px; top: 8px; opacity: 0; rotate: 720deg; scale: 0.45; }
+    100% { left: 10px; top: 8px; opacity: 0; rotate: 720deg; scale: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .location-popup .is-next-action::before,
+    .location-popup .is-next-action::after,
+    .city-topbar .is-next-action::before,
+    .city-topbar .is-next-action::after,
+    .location-progress-step.is-active::before,
+    .location-progress-step.is-active::after {
+        animation: none;
+        display: none;
+    }
 }
 
 .map-popup {
@@ -4009,7 +5155,7 @@ body.app-loading > *:not(.app-loader) {
 
 @media (max-width: 768px) {
     body.city-topbar-mounted #landing {
-        padding-top: 4.8rem;
+        padding-top: calc(var(--city-topbar-height, 4.5rem) + 0.8rem);
     }
 
     .map-popup-header {
@@ -4099,7 +5245,7 @@ body.app-loading > *:not(.app-loader) {
     }
 
     body.city-topbar-mounted #landing {
-        padding-top: 4.55rem;
+        padding-top: calc(var(--city-topbar-height, 4.2rem) + 0.7rem);
     }
 }
 
@@ -4219,3 +5365,2324 @@ body.app-loading > *:not(.app-loader) {
     min-height: 44px;
     margin: 0 !important;
 }
+
+/* ===== PREMIUM SERVICE MENU TRANSITION ===== */
+.booking-intro {
+    width: min(920px, 100%);
+    display: grid;
+    grid-template-rows: 1fr;
+    height: auto;
+    min-height: 0;
+    max-height: 48rem;
+    overflow: hidden;
+    interpolate-size: allow-keywords;
+    margin: 0 auto 1.2rem;
+    opacity: 1;
+    text-align: center;
+    animation: panelRiseIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition:
+        height 0.44s cubic-bezier(0.22, 0.8, 0.24, 1),
+        max-height 0.44s cubic-bezier(0.22, 0.8, 0.24, 1),
+        grid-template-rows 0.44s cubic-bezier(0.22, 0.8, 0.24, 1),
+        margin-bottom 0.4s cubic-bezier(0.22, 0.8, 0.24, 1),
+        opacity 0.26s ease;
+}
+
+.booking-intro-card {
+    --intro-clean-cycle: 20s;
+    position: relative;
+    min-height: 0;
+    isolation: isolate;
+    overflow: hidden;
+    padding: clamp(1.35rem, 3vw, 2rem) clamp(1rem, 4vw, 2.8rem) clamp(5.65rem, 9vw, 6.35rem);
+    border: 1px solid rgba(246, 200, 76, 0.26);
+    border-radius: clamp(1.15rem, 3vw, 1.65rem);
+    background:
+        radial-gradient(circle at 12% 0%, rgba(246, 200, 76, 0.13), transparent 34%),
+        radial-gradient(circle at 88% 110%, rgba(255, 255, 255, 0.055), transparent 32%),
+        linear-gradient(145deg, rgba(28, 28, 28, 0.97), rgba(12, 12, 12, 0.985));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        inset 0 -1px 0 rgba(246, 200, 76, 0.045),
+        0 22px 56px rgba(0, 0, 0, 0.34),
+        0 0 36px rgba(246, 200, 76, 0.055);
+}
+
+body.page-filter-open .booking-intro,
+body.has-selected-service .booking-intro {
+    grid-template-rows: 0fr;
+    height: 0;
+    min-height: 0;
+    max-height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+}
+
+.booking-intro-card::after {
+    content: "";
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: -32%;
+    width: 30%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.82), var(--primary), transparent);
+    box-shadow: 0 0 12px rgba(246, 200, 76, 0.62);
+    pointer-events: none;
+    animation: bookingIntroEdgeShine var(--intro-clean-cycle) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+.booking-intro-content {
+    position: relative;
+    z-index: 3;
+}
+
+.booking-intro-fx {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.booking-phone-stage,
+.booking-map-stage {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: 0.52rem;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+.booking-phone-stage {
+    width: 12.9rem;
+    height: 5.1rem;
+    transform: translate3d(-50%, 0.65rem, 0) scale(0.9);
+    animation: bookingPhoneStory var(--intro-clean-cycle) linear infinite;
+}
+
+.booking-phone-device {
+    position: absolute;
+    left: 0.625rem;
+    bottom: -0.5rem;
+    width: 3rem;
+    height: 6rem;
+    overflow: visible;
+    isolation: isolate;
+    border: 0;
+    background: none;
+    filter: none;
+    transform: none;
+    transform-origin: center bottom;
+}
+
+.booking-phone-device::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    background: url("assets/smartphone-frame-premium.png") center / 100% 100% no-repeat;
+    filter:
+        brightness(1.16)
+        contrast(1.12)
+        saturate(1.08)
+        drop-shadow(0 0 0.035rem rgba(255, 246, 211, 0.94))
+        drop-shadow(0 0 0.34rem rgba(246, 200, 76, 0.52));
+    backface-visibility: hidden;
+}
+
+.booking-phone-device::after {
+    content: none;
+}
+
+.booking-phone-screen::after {
+    content: "";
+    position: absolute;
+    z-index: 4;
+    top: -25%;
+    bottom: -25%;
+    left: -65%;
+    width: 42%;
+    opacity: 0.58;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+    transform: skewX(-16deg);
+    animation: bookingPhoneGlassShine var(--intro-clean-cycle) ease-in-out infinite;
+}
+
+.booking-phone-speaker {
+    display: none;
+}
+
+.booking-phone-speaker::after {
+    content: "";
+    position: absolute;
+    top: -0.02rem;
+    right: -0.35rem;
+    width: 0.16rem;
+    height: 0.16rem;
+    border-radius: 50%;
+    background: #111;
+    box-shadow: inset 0 0 0 1px rgba(120, 220, 241, 0.45), 0 0 4px rgba(120, 220, 241, 0.35);
+}
+
+.booking-phone-screen {
+    position: absolute;
+    z-index: 1;
+    inset: 0.66rem 0.22rem 0.21rem;
+    overflow: hidden;
+    border-radius: 0.36rem 0.36rem 0.58rem 0.58rem;
+    background:
+        radial-gradient(circle at 16% 0%, rgba(246, 200, 76, 0.27), transparent 42%),
+        linear-gradient(165deg, #262626, #101010);
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+        inset 0 0.4rem 0.85rem rgba(255, 255, 255, 0.026);
+}
+
+.booking-phone-brand,
+.booking-phone-service,
+.booking-phone-slot,
+.booking-phone-button,
+.booking-phone-confirm {
+    position: absolute;
+    right: 0.27rem;
+    left: 0.27rem;
+    display: flex;
+    align-items: center;
+}
+
+.booking-phone-brand {
+    top: 0.38rem;
+    flex-wrap: wrap;
+    gap: 0.2rem;
+    color: #ffd85b;
+    font-size: 0.46rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.booking-phone-brand i {
+    color: #7adff3;
+    font-size: 0.44rem;
+}
+
+.booking-phone-brand strong {
+    font-size: 0.42rem;
+    letter-spacing: 0.075em;
+}
+
+.booking-phone-brand small {
+    width: 100%;
+    margin: -0.12rem 0 0 0.66rem;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.21rem;
+    letter-spacing: 0.16em;
+}
+
+.booking-phone-service {
+    top: 1.04rem;
+    height: 1.28rem;
+    padding: 0.18rem 0.25rem;
+    border: 1px solid rgba(246, 200, 76, 0.16);
+    border-radius: 0.35rem;
+    color: #fff;
+    background: linear-gradient(135deg, rgba(246, 200, 76, 0.12), rgba(255, 255, 255, 0.035));
+    font-size: 0.41rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.booking-phone-slot {
+    top: 2.55rem;
+    gap: 0.18rem;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 0.32rem;
+    line-height: 1;
+}
+
+.booking-phone-button {
+    bottom: 0.38rem;
+    justify-content: center;
+    height: 0.84rem;
+    overflow: visible;
+    border-radius: 999px;
+    color: #111;
+    background: linear-gradient(90deg, #f1b91f, #ffe36c);
+    box-shadow: 0 0.2rem 0.45rem rgba(246, 200, 76, 0.24);
+    font-size: 0.34rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    transform-origin: center;
+    animation: bookingPhoneBookTap var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-phone-button::after {
+    content: "";
+    position: absolute;
+    inset: -0.2rem;
+    border: 1px solid rgba(255, 224, 108, 0.75);
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(0.7);
+    animation: bookingPhoneTapRipple var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-phone-confirm {
+    z-index: 3;
+    inset: 0;
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    color: #fff;
+    background:
+        radial-gradient(circle at 50% 28%, rgba(246, 200, 76, 0.26), transparent 45%),
+        linear-gradient(165deg, #202020, #070707);
+    opacity: 0;
+    transform: scale(0.72);
+    animation: bookingPhoneConfirmed var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-phone-confirm i {
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border: 0;
+    border-radius: 50%;
+    color: #111;
+    background: #f6c84c;
+    box-shadow: 0 0 0 0.24rem rgba(246, 200, 76, 0.1), 0 0 0.8rem rgba(246, 200, 76, 0.3);
+    font-size: 0.58rem;
+}
+
+.booking-phone-confirm strong {
+    color: #f6c84c;
+    font-size: 0.38rem;
+    letter-spacing: 0.09em;
+}
+
+.booking-phone-confirm small {
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 0.28rem;
+    letter-spacing: 0.025em;
+}
+
+.booking-phone-caption {
+    position: absolute;
+    top: 1.42rem;
+    left: 4.18rem;
+    display: grid;
+    gap: 0.12rem;
+    min-width: 7.45rem;
+    padding: 0.4rem 0.72rem 0.4rem 1.58rem;
+    border: 1px solid rgba(246, 200, 76, 0.42);
+    border-radius: 999px;
+    color: #fff3c3;
+    background: rgba(10, 10, 10, 0.88);
+    box-shadow: 0 0.45rem 1rem rgba(0, 0, 0, 0.38), 0 0 0.75rem rgba(246, 200, 76, 0.1);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-0.35rem);
+    animation: bookingPhoneCaption var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-phone-caption strong {
+    color: #ffd75b;
+    font-size: 0.5rem;
+    font-weight: 900;
+    letter-spacing: 0.11em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.booking-phone-caption small {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.43rem;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.booking-phone-caption::before {
+    content: "\2713";
+    position: absolute;
+    top: 50%;
+    left: 0.38rem;
+    display: grid;
+    place-items: center;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    color: #111;
+    background: #f6c84c;
+    font-size: 0.58rem;
+    transform: translateY(-50%);
+}
+
+.booking-map-stage {
+    width: 12.2rem;
+    height: 4.75rem;
+    transform: translate3d(-50%, 0.6rem, 0) scale(0.94);
+    animation: bookingMapStory var(--intro-clean-cycle) linear infinite;
+}
+
+.booking-map-card {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border: 1px solid rgba(246, 200, 76, 0.5);
+    border-radius: 0.82rem;
+    background:
+        linear-gradient(132deg, transparent 0 37%, rgba(255, 255, 255, 0.045) 38% 40%, transparent 41% 100%),
+        linear-gradient(24deg, transparent 0 54%, rgba(246, 200, 76, 0.055) 55% 58%, transparent 59% 100%),
+        linear-gradient(145deg, rgba(34, 34, 34, 0.98), rgba(10, 10, 10, 0.98));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0.55rem 1.2rem rgba(0, 0, 0, 0.42);
+}
+
+.booking-map-viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    transform-origin: 82% 24%;
+    will-change: transform;
+    animation: bookingMapCamera var(--intro-clean-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.booking-map-grid {
+    position: absolute;
+    inset: -18%;
+    opacity: 0.58;
+    background:
+        linear-gradient(32deg, transparent 0 18%, rgba(255,255,255,0.035) 18% 28%, transparent 28% 55%, rgba(246,200,76,0.03) 55% 66%, transparent 66%),
+        repeating-linear-gradient(14deg, transparent 0 1.3rem, rgba(255, 255, 255, 0.05) 1.3rem 1.4rem),
+        repeating-linear-gradient(104deg, transparent 0 1.75rem, rgba(246, 200, 76, 0.045) 1.75rem 1.85rem);
+}
+
+.booking-map-grid::before,
+.booking-map-grid::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    background: rgba(255, 255, 255, 0.018);
+    transform: rotate(14deg);
+}
+
+.booking-map-grid::before {
+    top: 16%;
+    left: 14%;
+    width: 3.2rem;
+    height: 1.2rem;
+    box-shadow: 5.4rem 1.2rem 0 rgba(255,255,255,0.014), 2.8rem 3rem 0 rgba(246,200,76,0.018);
+}
+
+.booking-map-grid::after {
+    right: 9%;
+    bottom: 8%;
+    width: 2.55rem;
+    height: 1.35rem;
+    box-shadow: -4.8rem -1.4rem 0 rgba(255,255,255,0.014);
+}
+
+.booking-map-roads {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.booking-map-roads path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    stroke-linecap: round;
+}
+
+.booking-map-roads .map-road-major {
+    stroke: rgba(231, 238, 241, 0.18);
+    stroke-width: 5;
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.08));
+}
+
+.booking-map-roads .map-road-minor {
+    stroke: rgba(202, 212, 216, 0.11);
+    stroke-width: 2.2;
+    stroke-dasharray: 8 3;
+}
+
+.booking-map-route {
+    position: absolute;
+    z-index: 2;
+    inset: 0.25rem;
+    width: calc(100% - 0.5rem);
+    height: calc(100% - 0.5rem);
+    overflow: visible;
+    filter: drop-shadow(0 0 4px rgba(246, 200, 76, 0.72));
+}
+
+.booking-map-route path {
+    fill: none;
+    stroke: #ffd957;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-dasharray: 220;
+    stroke-dashoffset: 220;
+    animation: bookingMapRouteDraw var(--intro-clean-cycle) cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+}
+
+.booking-map-start,
+.booking-map-destination {
+    position: absolute;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+}
+
+.booking-map-start {
+    bottom: 0.55rem;
+    left: 0.62rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    color: #111;
+    background: #fff;
+    box-shadow: 0 0 0 0.22rem rgba(255, 255, 255, 0.08);
+    font-size: 0.55rem;
+}
+
+.booking-map-destination {
+    top: 0.34rem;
+    right: 0.62rem;
+    color: #ffd957;
+    font-size: 1.45rem;
+    filter: drop-shadow(0 0 6px rgba(246, 200, 76, 0.68));
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.68);
+    transform-origin: center bottom;
+    animation: bookingMapPinDrop var(--intro-clean-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.booking-map-status {
+    position: absolute;
+    z-index: 4;
+    top: 0.38rem;
+    left: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.26rem 0.46rem;
+    border: 1px solid rgba(246, 200, 76, 0.3);
+    border-radius: 999px;
+    color: rgba(255, 245, 207, 0.94);
+    background: rgba(7, 7, 7, 0.78);
+    font-size: 0.43rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0;
+    transform: translateY(-0.25rem);
+    animation: bookingMapStatus var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-map-status i {
+    color: #f6c84c;
+}
+
+.booking-clean-sweep {
+    position: absolute;
+    top: -34%;
+    bottom: -34%;
+    left: -31%;
+    width: 27%;
+    opacity: 0;
+    transform: translate3d(0, 0, 0) skewX(-14deg);
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(111, 224, 244, 0.045) 24%,
+        rgba(231, 252, 255, 0.18) 47%,
+        rgba(255, 255, 255, 0.22) 50%,
+        rgba(246, 200, 76, 0.13) 54%,
+        rgba(105, 219, 240, 0.04) 68%,
+        transparent 100%
+    );
+    box-shadow: 12px 0 30px rgba(99, 218, 240, 0.06);
+    animation: bookingIntroCleanSweep var(--intro-clean-cycle) cubic-bezier(0.37, 0, 0.63, 1) 1 both;
+}
+
+.booking-clean-sweep::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 46%;
+    width: 1px;
+    height: 100%;
+    background: linear-gradient(180deg, transparent, rgba(255, 239, 179, 0.7), transparent);
+    box-shadow: 0 0 10px rgba(246, 200, 76, 0.5);
+}
+
+.booking-clean-track {
+    position: absolute;
+    right: 0;
+    bottom: 0.62rem;
+    left: 0;
+    height: 2rem;
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+    will-change: transform, opacity;
+    animation: bookingIntroWetCleanRun var(--intro-clean-cycle) cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.booking-clean-trail {
+    position: absolute;
+    right: 3.15rem;
+    bottom: -0.08rem;
+    width: 3.8rem;
+    height: 2.05rem;
+    overflow: visible;
+    border-radius: 52% 20% 20% 52%;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+    filter: drop-shadow(0 0 0.24rem rgba(112, 226, 246, 0.16));
+}
+
+.booking-clean-trail::before {
+    content: "";
+    position: absolute;
+    inset: -0.24rem 0.08rem -0.1rem 0;
+    border-radius: inherit;
+    background:
+        radial-gradient(circle at 9% 62%, rgba(255,255,255,0.94) 0 0.08rem, rgba(153,232,247,0.42) 0.09rem 0.16rem, transparent 0.17rem),
+        radial-gradient(circle at 23% 26%, rgba(255,255,255,0.96) 0 0.11rem, rgba(153,232,247,0.42) 0.12rem 0.2rem, transparent 0.21rem),
+        radial-gradient(circle at 39% 76%, rgba(255,255,255,0.98) 0 0.14rem, rgba(153,232,247,0.4) 0.15rem 0.24rem, transparent 0.25rem),
+        radial-gradient(circle at 55% 34%, rgba(255,255,255,0.9) 0 0.08rem, rgba(153,232,247,0.36) 0.09rem 0.16rem, transparent 0.17rem),
+        radial-gradient(circle at 71% 68%, rgba(255,255,255,0.96) 0 0.13rem, rgba(153,232,247,0.4) 0.14rem 0.23rem, transparent 0.24rem),
+        radial-gradient(circle at 87% 24%, rgba(255,255,255,0.92) 0 0.09rem, rgba(153,232,247,0.36) 0.1rem 0.17rem, transparent 0.18rem),
+        radial-gradient(circle at 94% 72%, rgba(255,255,255,0.9) 0 0.06rem, rgba(153,232,247,0.32) 0.07rem 0.13rem, transparent 0.14rem);
+    filter: drop-shadow(0 0 4px rgba(212, 250, 255, 0.48));
+    transform-origin: right center;
+    animation: bookingClothFoamWake 2.45s ease-out infinite;
+}
+
+.booking-clean-trail::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 52% 18% 18% 52%;
+    background:
+        radial-gradient(ellipse at 94% 52%, rgba(91, 217, 242, 0.34), rgba(91, 217, 242, 0.1) 34%, transparent 68%),
+        radial-gradient(ellipse at 100% 50%, transparent 0 14%, rgba(224, 251, 255, 0.38) 15% 16.5%, transparent 18% 31%, rgba(109, 225, 245, 0.24) 32% 33.5%, transparent 35% 49%, rgba(224, 251, 255, 0.14) 50% 51.5%, transparent 53%),
+        radial-gradient(circle at 82% 26%, rgba(239, 253, 255, 0.94) 0 0.055rem, rgba(79, 207, 237, 0.38) 0.065rem 0.11rem, transparent 0.12rem),
+        radial-gradient(circle at 66% 68%, rgba(239, 253, 255, 0.92) 0 0.075rem, rgba(79, 207, 237, 0.4) 0.085rem 0.14rem, transparent 0.15rem),
+        radial-gradient(circle at 45% 30%, rgba(239, 253, 255, 0.88) 0 0.05rem, rgba(79, 207, 237, 0.34) 0.06rem 0.1rem, transparent 0.11rem),
+        radial-gradient(circle at 25% 76%, rgba(239, 253, 255, 0.86) 0 0.06rem, rgba(79, 207, 237, 0.32) 0.07rem 0.12rem, transparent 0.13rem);
+    clip-path: polygon(0 7%, 100% 36%, 100% 68%, 0 95%);
+    filter: drop-shadow(0 0 0.3rem rgba(105, 224, 245, 0.38));
+    transform-origin: right center;
+    animation: bookingClothWaterWake 2.2s ease-out infinite;
+}
+
+.booking-clean-pad {
+    position: absolute;
+    right: 0.25rem;
+    bottom: -0.05rem;
+    width: 3.5rem;
+    height: 2.1rem;
+    background: none;
+    isolation: isolate;
+}
+
+.booking-clean-cloth {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: url("assets/microfiber-cloth-realistic.png") center / contain no-repeat;
+    filter:
+        drop-shadow(0 0 8px rgba(92, 222, 246, 0.48))
+        drop-shadow(0 6px 6px rgba(0, 0, 0, 0.38));
+    transform-origin: 52% 82%;
+    backface-visibility: hidden;
+    will-change: transform;
+    animation: bookingClothFabricMotion var(--intro-clean-cycle) cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.booking-clean-cloth::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(
+            108deg,
+            transparent 28%,
+            rgba(180, 242, 255, 0.2) 40%,
+            rgba(255, 255, 255, 0.88) 49%,
+            rgba(255, 222, 108, 0.42) 55%,
+            transparent 70%
+        );
+    background-position: 145% 50%;
+    background-size: 230% 100%;
+    -webkit-mask: url("assets/microfiber-cloth-realistic.png") center / contain no-repeat;
+    mask: url("assets/microfiber-cloth-realistic.png") center / contain no-repeat;
+    mix-blend-mode: screen;
+    opacity: 0;
+    will-change: background-position, opacity;
+    animation: bookingClothPolishHighlight var(--intro-clean-cycle) cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.booking-clean-pad::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: -0.95rem;
+    left: 16%;
+    width: 5.7rem;
+    height: 3.45rem;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 32% 69%, rgba(83, 210, 240, 0.34), rgba(83, 210, 240, 0.11) 34%, transparent 67%),
+        radial-gradient(circle at 23% 62%, rgba(239, 253, 255, 0.9) 0 0.06rem, rgba(82, 210, 239, 0.38) 0.07rem 0.12rem, transparent 0.13rem),
+        radial-gradient(circle at 45% 34%, rgba(239, 253, 255, 0.9) 0 0.05rem, rgba(82, 210, 239, 0.34) 0.06rem 0.11rem, transparent 0.12rem),
+        radial-gradient(circle at 67% 54%, rgba(239, 253, 255, 0.88) 0 0.07rem, rgba(82, 210, 239, 0.35) 0.08rem 0.14rem, transparent 0.15rem),
+        radial-gradient(circle at 82% 25%, rgba(239, 253, 255, 0.82) 0 0.04rem, rgba(82, 210, 239, 0.3) 0.05rem 0.1rem, transparent 0.11rem),
+        linear-gradient(112deg, transparent 42%, rgba(125, 229, 248, 0.26) 43% 44%, transparent 45%),
+        linear-gradient(104deg, transparent 55%, rgba(191, 247, 255, 0.19) 56% 57%, transparent 58%);
+    filter: drop-shadow(0 0 6px rgba(97, 222, 244, 0.44));
+    transform-origin: left bottom;
+    animation: bookingWaterMistBurst 2.35s ease-out infinite;
+}
+
+.booking-clean-pad::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: -1.05rem;
+    left: 22%;
+    width: 6.3rem;
+    height: 3.7rem;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 34% 66%, rgba(112, 224, 246, 0.28), rgba(112, 224, 246, 0.08) 38%, transparent 66%),
+        radial-gradient(circle at 38% 24%, rgba(255,255,255,0.95) 0 0.12rem, rgba(169,239,250,0.45) 0.13rem 0.2rem, transparent 0.21rem),
+        radial-gradient(circle at 58% 48%, rgba(255,255,255,0.92) 0 0.08rem, rgba(169,239,250,0.42) 0.09rem 0.16rem, transparent 0.17rem),
+        radial-gradient(circle at 76% 18%, rgba(255,255,255,0.9) 0 0.1rem, rgba(169,239,250,0.38) 0.11rem 0.18rem, transparent 0.19rem),
+        radial-gradient(circle at 84% 66%, rgba(255,255,255,0.96) 0 0.14rem, rgba(169,239,250,0.44) 0.15rem 0.23rem, transparent 0.24rem),
+        radial-gradient(circle at 66% 82%, rgba(255,255,255,0.86) 0 0.07rem, rgba(169,239,250,0.38) 0.08rem 0.14rem, transparent 0.15rem);
+    filter: drop-shadow(0 0 5px rgba(156, 239, 252, 0.5));
+    transform-origin: left center;
+    animation: bookingFoamSpray 2.55s ease-out infinite;
+}
+
+.booking-water-drop {
+    position: absolute;
+    z-index: 2;
+    left: var(--drop-left);
+    top: var(--drop-top);
+    width: var(--drop-width);
+    height: var(--drop-height);
+    border-radius: 70% 38% 68% 40%;
+    background: linear-gradient(145deg, rgba(237, 253, 255, 0.98), #56d6f4 58%, #1687a8);
+    box-shadow: 0 0 7px rgba(88, 218, 247, 0.82), 0 0 13px rgba(88, 218, 247, 0.24);
+    transform: rotate(42deg);
+    animation: bookingIntroWaterDrop 2.15s ease-in var(--drop-delay) infinite;
+}
+
+.booking-water-one { --drop-left: 2.95rem; --drop-top: -0.18rem; --drop-width: 0.38rem; --drop-height: 0.52rem; --drop-duration: 1.4s; --drop-delay: 0s; }
+.booking-water-two { --drop-left: 3.72rem; --drop-top: 0.32rem; --drop-width: 0.24rem; --drop-height: 0.34rem; --drop-duration: 1.15s; --drop-delay: 0.28s; }
+.booking-water-three { --drop-left: 2.42rem; --drop-top: 0.02rem; --drop-width: 0.2rem; --drop-height: 0.29rem; --drop-duration: 1.65s; --drop-delay: 0.56s; }
+.booking-water-four { --drop-left: 4.05rem; --drop-top: -0.12rem; --drop-width: 0.3rem; --drop-height: 0.42rem; --drop-duration: 1.32s; --drop-delay: 0.76s; }
+.booking-water-five { --drop-left: 3.16rem; --drop-top: 0.7rem; --drop-width: 0.18rem; --drop-height: 0.27rem; --drop-duration: 1.08s; --drop-delay: 0.94s; }
+.booking-water-six { --drop-left: 2.68rem; --drop-top: 0.4rem; --drop-width: 0.26rem; --drop-height: 0.36rem; --drop-duration: 1.52s; --drop-delay: 1.14s; }
+.booking-water-seven { --drop-left: 4.45rem; --drop-top: 0.1rem; --drop-width: 0.19rem; --drop-height: 0.28rem; --drop-duration: 1.23s; --drop-delay: 0.18s; }
+.booking-water-eight { --drop-left: 2.2rem; --drop-top: 0.9rem; --drop-width: 0.22rem; --drop-height: 0.31rem; --drop-duration: 1.48s; --drop-delay: 0.42s; }
+.booking-water-nine { --drop-left: 3.55rem; --drop-top: -0.4rem; --drop-width: 0.28rem; --drop-height: 0.4rem; --drop-duration: 1.32s; --drop-delay: 0.68s; }
+.booking-water-ten { --drop-left: 4.7rem; --drop-top: 0.75rem; --drop-width: 0.16rem; --drop-height: 0.24rem; --drop-duration: 1.12s; --drop-delay: 1.28s; }
+
+.booking-foam {
+    position: absolute;
+    z-index: 2;
+    width: var(--foam-size);
+    height: var(--foam-size);
+    left: var(--foam-left);
+    top: var(--foam-top);
+    border: 1px solid rgba(245, 254, 255, 0.96);
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.95), rgba(150, 231, 245, 0.2) 42%, transparent 70%);
+    box-shadow: 0 0 9px rgba(200, 248, 255, 0.58);
+    animation: bookingIntroFoamFloat 2.5s ease-out var(--foam-delay) infinite;
+}
+
+.booking-foam-one { --foam-size: 0.56rem; --foam-left: 3.45rem; --foam-top: 0.86rem; --foam-duration: 1.65s; --foam-delay: 0s; }
+.booking-foam-two { --foam-size: 0.4rem; --foam-left: 3.08rem; --foam-top: 0.18rem; --foam-duration: 1.42s; --foam-delay: 0.24s; }
+.booking-foam-three { --foam-size: 0.3rem; --foam-left: 3.88rem; --foam-top: 0.52rem; --foam-duration: 1.8s; --foam-delay: 0.5s; }
+.booking-foam-four { --foam-size: 0.22rem; --foam-left: 4.2rem; --foam-top: 0.94rem; --foam-duration: 1.28s; --foam-delay: 0.72s; }
+.booking-foam-five { --foam-size: 0.35rem; --foam-left: 2.76rem; --foam-top: 0.78rem; --foam-duration: 1.9s; --foam-delay: 0.88s; }
+.booking-foam-six { --foam-size: 0.18rem; --foam-left: 3.52rem; --foam-top: -0.02rem; --foam-duration: 1.36s; --foam-delay: 1.06s; }
+.booking-foam-seven { --foam-size: 0.48rem; --foam-left: 4.12rem; --foam-top: 0.24rem; --foam-duration: 1.74s; --foam-delay: 0.14s; }
+.booking-foam-eight { --foam-size: 0.26rem; --foam-left: 2.34rem; --foam-top: 0.52rem; --foam-duration: 1.46s; --foam-delay: 0.38s; }
+.booking-foam-nine { --foam-size: 0.34rem; --foam-left: 4.35rem; --foam-top: 0.82rem; --foam-duration: 1.88s; --foam-delay: 0.62s; }
+.booking-foam-ten { --foam-size: 0.2rem; --foam-left: 2.54rem; --foam-top: -0.08rem; --foam-duration: 1.3s; --foam-delay: 0.82s; }
+.booking-foam-eleven { --foam-size: 0.42rem; --foam-left: 3.72rem; --foam-top: 1.08rem; --foam-duration: 1.96s; --foam-delay: 1.08s; }
+.booking-foam-twelve { --foam-size: 0.24rem; --foam-left: 4.62rem; --foam-top: 0.44rem; --foam-duration: 1.55s; --foam-delay: 1.24s; }
+.booking-foam-thirteen { --foam-size: 0.52rem; --foam-left: 2.15rem; --foam-top: 1.02rem; --foam-duration: 1.78s; --foam-delay: 0.18s; }
+.booking-foam-fourteen { --foam-size: 0.28rem; --foam-left: 4.85rem; --foam-top: 0.04rem; --foam-duration: 1.42s; --foam-delay: 0.34s; }
+.booking-foam-fifteen { --foam-size: 0.38rem; --foam-left: 4.52rem; --foam-top: 1.16rem; --foam-duration: 1.84s; --foam-delay: 0.56s; }
+.booking-foam-sixteen { --foam-size: 0.16rem; --foam-left: 2.18rem; --foam-top: 0.12rem; --foam-duration: 1.24s; --foam-delay: 0.7s; }
+.booking-foam-seventeen { --foam-size: 0.32rem; --foam-left: 3.22rem; --foam-top: 1.35rem; --foam-duration: 1.92s; --foam-delay: 0.94s; }
+.booking-foam-eighteen { --foam-size: 0.24rem; --foam-left: 5rem; --foam-top: 0.62rem; --foam-duration: 1.5s; --foam-delay: 1.16s; }
+
+.booking-vacuum-track {
+    --vac-left: -6.4rem;
+    --vac-right: 6.1rem;
+    --vac-mid-left: -2.7rem;
+    --vac-mid-right: 3.8rem;
+    --vac-settle: 0.65rem;
+    position: absolute;
+    right: 0;
+    bottom: 0.64rem;
+    left: 0;
+    height: 4.35rem;
+    opacity: 0;
+    transform: translate3d(var(--vac-left), 0, 0);
+    will-change: transform, opacity;
+    animation: bookingIntroVacuumRun var(--intro-clean-cycle) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.booking-vacuum-trail {
+    --trail-distance: -3.45rem;
+    --trail-mid-distance: -2.05rem;
+    position: absolute;
+    left: calc(50% + 2.4rem);
+    bottom: -0.02rem;
+    width: 3.65rem;
+    height: 1.82rem;
+    overflow: visible;
+    border-radius: 52% 18% 18% 52%;
+    opacity: 1;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0 0 0.28rem rgba(107, 225, 246, 0.18));
+}
+
+.booking-vacuum-trail::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 18% 52% 52% 18%;
+    background:
+        radial-gradient(ellipse at 0% 50%, transparent 0 13%, rgba(220, 250, 255, 0.5) 14% 15.2%, transparent 16.5% 27%, rgba(116, 225, 245, 0.34) 28% 29.5%, transparent 31% 43%, rgba(231, 251, 255, 0.2) 44% 45.5%, transparent 47%),
+        radial-gradient(ellipse at 0% 16%, transparent 0 61%, rgba(126, 226, 245, 0.2) 62% 63.5%, transparent 65%),
+        radial-gradient(ellipse at 0% 84%, transparent 0 61%, rgba(246, 200, 76, 0.14) 62% 63.5%, transparent 65%),
+        radial-gradient(ellipse at 0% 50%, rgba(189, 241, 251, 0.16), rgba(99, 220, 242, 0.07) 34%, transparent 72%);
+    clip-path: polygon(0 39%, 100% 4%, 100% 96%, 0 61%);
+    filter: blur(0.35px);
+    transform-origin: left center;
+    animation: bookingIntroTrailVortex 1.05s ease-in-out infinite;
+}
+
+.booking-vacuum-trail::after {
+    content: "";
+    position: absolute;
+    left: 0.12rem;
+    top: 50%;
+    width: 0.92rem;
+    height: 0.62rem;
+    border: 1.5px solid transparent;
+    border-top-color: rgba(230, 252, 255, 0.74);
+    border-right-color: rgba(105, 224, 245, 0.38);
+    border-radius: 50%;
+    filter: drop-shadow(0 0 0.24rem rgba(130, 230, 248, 0.42));
+    animation: bookingIntroTrailSpiral 0.72s linear infinite;
+}
+
+.booking-trail-particle {
+    --trail-size: 0.12rem;
+    --trail-top: 50%;
+    --trail-mid-y: 0rem;
+    --trail-end-y: 0rem;
+    --trail-duration: 0.9s;
+    --trail-delay: 0s;
+    position: absolute;
+    z-index: 2;
+    top: var(--trail-top);
+    right: 0.02rem;
+    width: var(--trail-size);
+    height: var(--trail-size);
+    border-radius: 48% 52% 44% 56%;
+    opacity: 0;
+    background: rgba(238, 223, 188, 0.86);
+    box-shadow: 0 0 0.18rem rgba(255, 242, 203, 0.36);
+    will-change: transform, opacity;
+    animation: bookingIntroTrailParticle var(--trail-duration) cubic-bezier(0.44, 0.02, 0.78, 0.62) var(--trail-delay) infinite;
+}
+
+.booking-trail-particle:nth-child(even) {
+    background: rgba(194, 241, 250, 0.75);
+    box-shadow: 0 0 0.2rem rgba(112, 226, 246, 0.38);
+}
+
+.booking-trail-particle-one { --trail-size: 0.14rem; --trail-top: 8%; --trail-mid-y: 0.32rem; --trail-end-y: 0.68rem; --trail-duration: 1.02s; --trail-delay: -0.12s; }
+.booking-trail-particle-two { --trail-size: 0.09rem; --trail-top: 25%; --trail-mid-y: 0.16rem; --trail-end-y: 0.39rem; --trail-duration: 0.82s; --trail-delay: -0.54s; }
+.booking-trail-particle-three { --trail-size: 0.11rem; --trail-top: 82%; --trail-mid-y: -0.22rem; --trail-end-y: -0.57rem; --trail-duration: 0.96s; --trail-delay: -0.34s; }
+.booking-trail-particle-four { --trail-size: 0.07rem; --trail-top: 66%; --trail-mid-y: -0.12rem; --trail-end-y: -0.3rem; --trail-duration: 0.76s; --trail-delay: -0.68s; }
+.booking-trail-particle-five { --trail-size: 0.16rem; --trail-top: 42%; --trail-mid-y: 0.08rem; --trail-end-y: 0.12rem; --trail-duration: 1.12s; --trail-delay: -0.8s; }
+.booking-trail-particle-six { --trail-size: 0.08rem; --trail-top: 94%; --trail-mid-y: -0.36rem; --trail-end-y: -0.78rem; --trail-duration: 0.88s; --trail-delay: -0.22s; }
+.booking-trail-particle-seven { --trail-size: 0.1rem; --trail-top: 2%; --trail-mid-y: 0.38rem; --trail-end-y: 0.82rem; --trail-duration: 0.94s; --trail-delay: -0.7s; }
+.booking-trail-particle-eight { --trail-size: 0.06rem; --trail-top: 56%; --trail-mid-y: -0.05rem; --trail-end-y: -0.1rem; --trail-duration: 0.72s; --trail-delay: -0.42s; }
+
+.booking-vacuum-nozzle {
+    position: absolute;
+    z-index: 3;
+    left: calc(50% - 3rem);
+    bottom: -0.34rem;
+    width: 6rem;
+    height: 3.8rem;
+    background: url("assets/vacuum-extractor-nozzle-realistic.png") center / contain no-repeat;
+    filter:
+        drop-shadow(0 0 7px rgba(93, 218, 241, 0.2))
+        drop-shadow(0 7px 7px rgba(0, 0, 0, 0.42));
+    transform-origin: left bottom;
+    will-change: transform;
+    animation: bookingIntroVacuumContact 1.35s ease-in-out infinite;
+}
+
+.booking-vacuum-nozzle::before {
+    content: none;
+}
+
+.booking-vacuum-nozzle::after {
+    content: none;
+}
+
+.booking-vacuum-pull {
+    position: absolute;
+    left: calc(50% - 6.05rem);
+    bottom: -0.02rem;
+    width: 3.65rem;
+    height: 1.82rem;
+    overflow: visible;
+    filter: drop-shadow(0 0 0.28rem rgba(107, 225, 246, 0.18));
+}
+
+.booking-vacuum-pull::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 52% 18% 18% 52%;
+    background:
+        radial-gradient(ellipse at 100% 50%, transparent 0 13%, rgba(220, 250, 255, 0.5) 14% 15.2%, transparent 16.5% 27%, rgba(116, 225, 245, 0.34) 28% 29.5%, transparent 31% 43%, rgba(231, 251, 255, 0.2) 44% 45.5%, transparent 47%),
+        radial-gradient(ellipse at 100% 16%, transparent 0 61%, rgba(126, 226, 245, 0.2) 62% 63.5%, transparent 65%),
+        radial-gradient(ellipse at 100% 84%, transparent 0 61%, rgba(246, 200, 76, 0.14) 62% 63.5%, transparent 65%),
+        radial-gradient(ellipse at 100% 50%, rgba(189, 241, 251, 0.16), rgba(99, 220, 242, 0.07) 34%, transparent 72%);
+    clip-path: polygon(0 4%, 100% 39%, 100% 61%, 0 96%);
+    filter: blur(0.35px);
+    transform-origin: right center;
+    animation: bookingIntroSuctionVortex 1.05s ease-in-out infinite;
+}
+
+.booking-vacuum-pull::after {
+    content: "";
+    position: absolute;
+    right: 0.12rem;
+    top: 50%;
+    width: 0.92rem;
+    height: 0.62rem;
+    border: 1.5px solid transparent;
+    border-top-color: rgba(230, 252, 255, 0.74);
+    border-left-color: rgba(105, 224, 245, 0.38);
+    border-radius: 50%;
+    filter: drop-shadow(0 0 0.24rem rgba(130, 230, 248, 0.42));
+    animation: bookingIntroSuctionSpiral 0.72s linear infinite;
+}
+
+.booking-suction-particle {
+    --suction-size: 0.12rem;
+    --suction-top: 50%;
+    --suction-mid-y: 0rem;
+    --suction-end-y: 0rem;
+    --suction-duration: 0.9s;
+    --suction-delay: 0s;
+    position: absolute;
+    z-index: 2;
+    top: var(--suction-top);
+    left: 0.02rem;
+    width: var(--suction-size);
+    height: var(--suction-size);
+    border-radius: 48% 52% 44% 56%;
+    opacity: 0;
+    background: rgba(238, 223, 188, 0.86);
+    box-shadow: 0 0 0.18rem rgba(255, 242, 203, 0.36);
+    will-change: transform, opacity;
+    animation: bookingIntroSuctionParticle var(--suction-duration) cubic-bezier(0.44, 0.02, 0.78, 0.62) var(--suction-delay) infinite;
+}
+
+.booking-suction-particle:nth-child(even) {
+    background: rgba(194, 241, 250, 0.75);
+    box-shadow: 0 0 0.2rem rgba(112, 226, 246, 0.38);
+}
+
+.booking-suction-particle-one { --suction-size: 0.14rem; --suction-top: 8%; --suction-mid-y: 0.32rem; --suction-end-y: 0.68rem; --suction-duration: 1.02s; --suction-delay: -0.12s; }
+.booking-suction-particle-two { --suction-size: 0.09rem; --suction-top: 25%; --suction-mid-y: 0.16rem; --suction-end-y: 0.39rem; --suction-duration: 0.82s; --suction-delay: -0.54s; }
+.booking-suction-particle-three { --suction-size: 0.11rem; --suction-top: 82%; --suction-mid-y: -0.22rem; --suction-end-y: -0.57rem; --suction-duration: 0.96s; --suction-delay: -0.34s; }
+.booking-suction-particle-four { --suction-size: 0.07rem; --suction-top: 66%; --suction-mid-y: -0.12rem; --suction-end-y: -0.3rem; --suction-duration: 0.76s; --suction-delay: -0.68s; }
+.booking-suction-particle-five { --suction-size: 0.16rem; --suction-top: 42%; --suction-mid-y: 0.08rem; --suction-end-y: 0.12rem; --suction-duration: 1.12s; --suction-delay: -0.8s; }
+.booking-suction-particle-six { --suction-size: 0.08rem; --suction-top: 94%; --suction-mid-y: -0.36rem; --suction-end-y: -0.78rem; --suction-duration: 0.88s; --suction-delay: -0.22s; }
+.booking-suction-particle-seven { --suction-size: 0.1rem; --suction-top: 2%; --suction-mid-y: 0.38rem; --suction-end-y: 0.82rem; --suction-duration: 0.94s; --suction-delay: -0.7s; }
+.booking-suction-particle-eight { --suction-size: 0.06rem; --suction-top: 56%; --suction-mid-y: -0.05rem; --suction-end-y: -0.1rem; --suction-duration: 0.72s; --suction-delay: -0.42s; }
+
+.booking-bike-road {
+    position: absolute;
+    z-index: 1;
+    right: 0.85rem;
+    bottom: 0.42rem;
+    left: 0.85rem;
+    height: 0.24rem;
+    overflow: hidden;
+    border-radius: 999px;
+    opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(246, 200, 76, 0.18) 16%, rgba(255, 255, 255, 0.2) 50%, rgba(246, 200, 76, 0.18) 84%, transparent);
+    box-shadow: 0 -3px 15px rgba(246, 200, 76, 0.12);
+    animation: bookingBikeRoadReveal var(--intro-clean-cycle) ease-in-out infinite;
+}
+
+.booking-bike-road::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 220%;
+    background: repeating-linear-gradient(90deg, transparent 0 1.2rem, rgba(255, 239, 177, 0.88) 1.2rem 3.3rem, transparent 3.3rem 4.4rem);
+    filter: drop-shadow(0 0 4px rgba(246, 200, 76, 0.46));
+    animation: bookingRoadRush 0.72s linear infinite;
+}
+
+.booking-rider-track {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: 0.12rem;
+    left: 0;
+    height: clamp(2.75rem, 4.97vw, 3.37rem);
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+    will-change: transform, opacity;
+    animation: bookingIntroRiderRun var(--intro-clean-cycle) linear infinite;
+}
+
+.booking-rider-wrap {
+    position: absolute;
+    right: clamp(2.85rem, 5.3vw, 4rem);
+    bottom: 0.22rem;
+    width: clamp(4.21rem, 8.64vw, 5.24rem);
+    aspect-ratio: 560 / 374;
+    transform-origin: 72% 88%;
+    will-change: transform;
+    animation: bookingRiderLean var(--intro-clean-cycle) linear infinite;
+}
+
+.booking-service-rider {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: url("assets/doorstep-service-rider-realistic.png") center / contain no-repeat;
+    filter:
+        drop-shadow(-0.35rem 0.3rem 0.35rem rgba(0, 0, 0, 0.58))
+        drop-shadow(0 0 0.34rem rgba(246, 200, 76, 0.18));
+    transform-origin: center bottom;
+    will-change: transform;
+    animation: bookingRiderEnginePulse 0.52s ease-in-out infinite;
+}
+
+.booking-rider-speedlines {
+    position: absolute;
+    z-index: 1;
+    top: 30%;
+    right: 59%;
+    left: -3.46rem;
+    height: 46%;
+    opacity: 0;
+    transform: scaleX(0.45);
+    transform-origin: right center;
+    background:
+        linear-gradient(90deg, transparent, rgba(246, 200, 76, 0.22) 22%, rgba(255, 224, 111, 0.92)) 0 8% / 100% 2px no-repeat,
+        linear-gradient(90deg, transparent 8%, rgba(255, 255, 255, 0.14) 34%, rgba(255, 255, 255, 0.82)) 0 48% / 88% 1px no-repeat,
+        linear-gradient(90deg, transparent 18%, rgba(215, 157, 31, 0.22) 52%, rgba(246, 200, 76, 0.72)) 100% 86% / 76% 2px no-repeat;
+    filter: drop-shadow(0 0 5px rgba(246, 200, 76, 0.45));
+    will-change: transform, opacity;
+    animation: bookingRiderSpeedlines var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-rider-speedlines::before,
+.booking-rider-speedlines::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    border-radius: 999px;
+}
+
+.booking-rider-speedlines::before {
+    top: 27%;
+    width: 74%;
+    height: 0.32rem;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.13), rgba(246, 200, 76, 0.2));
+    filter: blur(2px);
+}
+
+.booking-rider-speedlines::after {
+    right: -0.2rem;
+    bottom: -22%;
+    width: 1.58rem;
+    height: 0.49rem;
+    background: radial-gradient(ellipse at right, rgba(255, 244, 205, 0.4), rgba(246, 200, 76, 0.13) 45%, transparent 72%);
+    filter: blur(2px);
+}
+
+.booking-rider-headlight {
+    position: absolute;
+    z-index: 1;
+    top: 43%;
+    right: -1.59rem;
+    width: 2.54rem;
+    height: 0.86rem;
+    opacity: 0;
+    clip-path: polygon(0 37%, 100% 0, 100% 100%, 0 63%);
+    background: linear-gradient(90deg, rgba(255, 248, 210, 0.72), rgba(246, 200, 76, 0.18) 46%, transparent);
+    filter: blur(1px) drop-shadow(0 0 5px rgba(255, 228, 123, 0.42));
+    transform: scaleX(0.5);
+    transform-origin: left center;
+    animation: bookingRiderHeadlight var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-doorstep-target {
+    position: absolute;
+    z-index: 3;
+    right: clamp(0.55rem, 2vw, 1rem);
+    bottom: 0.48rem;
+    width: clamp(2.25rem, 4.5vw, 2.65rem);
+    height: clamp(2.25rem, 4.5vw, 2.65rem);
+    opacity: 0;
+    transform: translate3d(0, 0.35rem, 0) scale(0.72);
+    will-change: transform, opacity;
+    animation: bookingDoorstepArrival var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-doorstep-pin {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(255, 220, 99, 0.92);
+    border-radius: 50% 50% 50% 15%;
+    color: #fff;
+    background:
+        radial-gradient(circle at 35% 26%, rgba(255, 255, 255, 0.13), transparent 28%),
+        linear-gradient(145deg, #242424, #090909);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        0 0 0 0.2rem rgba(246, 200, 76, 0.08),
+        0 0.35rem 0.75rem rgba(0, 0, 0, 0.48),
+        0 0 1rem rgba(246, 200, 76, 0.24);
+    transform: rotate(-45deg);
+}
+
+.booking-doorstep-pin i {
+    color: #fff;
+    font-size: clamp(0.8rem, 2vw, 1rem);
+    text-shadow: 0 0 7px rgba(246, 200, 76, 0.62);
+    transform: rotate(45deg);
+}
+
+.booking-doorstep-ring {
+    position: absolute;
+    z-index: 1;
+    inset: -0.2rem;
+    border: 1px solid rgba(246, 200, 76, 0.8);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.58);
+    animation: bookingDoorstepRing var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-doorstep-label {
+    position: absolute;
+    z-index: 4;
+    bottom: calc(100% + 0.4rem);
+    left: 50%;
+    padding: 0.22rem 0.46rem;
+    border: 1px solid rgba(246, 200, 76, 0.48);
+    border-radius: 999px;
+    color: #fff3c4;
+    background: rgba(10, 10, 10, 0.92);
+    box-shadow: 0 0.32rem 0.9rem rgba(0, 0, 0, 0.42), 0 0 0.7rem rgba(246, 200, 76, 0.13);
+    font-size: 0.47rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate3d(-50%, 0.28rem, 0) scale(0.82);
+    animation: bookingDoorstepLabel var(--intro-clean-cycle) ease-out infinite;
+}
+
+.booking-glint {
+    position: absolute;
+    color: rgba(255, 239, 176, 0.96);
+    font-size: 0.82rem;
+    line-height: 1;
+    opacity: 0;
+    text-shadow:
+        0 0 8px rgba(255, 255, 255, 0.72),
+        0 0 14px rgba(246, 200, 76, 0.65);
+    transform: scale(0.2) rotate(0deg);
+    animation: bookingIntroGlint var(--intro-clean-cycle) ease-out var(--glint-delay) infinite;
+}
+
+.booking-glint-one { left: 16%; top: 20%; --glint-delay: 0s; }
+.booking-glint-two { left: 38%; bottom: 18%; --glint-delay: 0.18s; font-size: 0.62rem; }
+.booking-glint-three { right: 31%; top: 18%; --glint-delay: 0.36s; font-size: 0.68rem; }
+.booking-glint-four { right: 9%; bottom: 25%; --glint-delay: 0.54s; }
+
+.proclean-return {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    width: min(920px, calc(100% - 2rem));
+    margin: 1.4rem auto 0;
+}
+
+.proclean-return-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding: 0.72rem 1.15rem;
+    border: 1px solid rgba(246, 200, 76, 0.4);
+    border-radius: 999px;
+    color: #fff3c3;
+    background: linear-gradient(135deg, rgba(246, 200, 76, 0.14), rgba(18, 18, 18, 0.96));
+    box-shadow: 0 0.55rem 1.4rem rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.proclean-return-link i {
+    color: var(--primary);
+}
+
+.proclean-return-link:hover,
+.proclean-return-link:focus-visible {
+    border-color: rgba(246, 200, 76, 0.82);
+    color: #fff;
+    box-shadow: 0 0.65rem 1.55rem rgba(0, 0, 0, 0.38), 0 0 1rem rgba(246, 200, 76, 0.14);
+    transform: translateY(-2px);
+    outline: none;
+}
+
+@media (max-width: 640px) {
+    .proclean-return {
+        width: calc(100% - 1.5rem);
+        margin-top: 1rem;
+    }
+
+    .proclean-return-link {
+        width: min(100%, 20rem);
+    }
+}
+
+.booking-eyebrow {
+    color: var(--primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 0 18px rgba(246, 200, 76, 0.18);
+}
+
+.booking-intro h1 {
+    margin-top: 0.3rem;
+    color: var(--text-primary);
+    font-size: clamp(1.55rem, 4vw, 2.35rem);
+    line-height: 1.15;
+}
+
+.booking-intro .booking-description {
+    max-width: 680px;
+    margin: 0.6rem auto 0;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+@keyframes bookingPhoneStory {
+    0% { opacity: 0; transform: translate3d(-50%, 0.65rem, 0) scale(0.9); }
+    3% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    16% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+    20% { opacity: 0; transform: translate3d(-50%, -0.28rem, 0) scale(0.96); }
+    100% { opacity: 0; transform: translate3d(-50%, -0.28rem, 0) scale(0.96); }
+}
+
+@keyframes bookingPhoneGlassShine {
+    0%, 4% { opacity: 0; transform: translateX(0) skewX(-16deg); }
+    7% { opacity: 0.58; }
+    13% { opacity: 0.35; transform: translateX(430%) skewX(-16deg); }
+    16%, 100% { opacity: 0; transform: translateX(470%) skewX(-16deg); }
+}
+
+@keyframes bookingPhoneBookTap {
+    0%, 7% { transform: scale(1); filter: brightness(1); }
+    9% { transform: scale(1.05); filter: brightness(1.08); }
+    10.5% { transform: scale(0.91); filter: brightness(0.94); }
+    12%, 100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes bookingPhoneTapRipple {
+    0%, 9% { opacity: 0; transform: scale(0.7); }
+    10.5% { opacity: 0.9; transform: scale(0.82); }
+    14% { opacity: 0; transform: scale(1.45); }
+    100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes bookingPhoneConfirmed {
+    0%, 10.5% { opacity: 0; transform: scale(0.72); }
+    12.5% { opacity: 1; transform: scale(1.04); }
+    14%, 18% { opacity: 1; transform: scale(1); }
+    20%, 100% { opacity: 0; transform: scale(0.92); }
+}
+
+@keyframes bookingPhoneCaption {
+    0%, 10.8% { opacity: 0; transform: translateX(-0.35rem) scale(0.94); }
+    12.8%, 18% { opacity: 1; transform: translateX(0) scale(1); }
+    20%, 100% { opacity: 0; transform: translateX(0.2rem) scale(0.97); }
+}
+
+@keyframes bookingMapStory {
+    0%, 16% { opacity: 0; transform: translate3d(-50%, 0.6rem, 0) scale(0.94); }
+    19% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    31.5% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+    35.5% { opacity: 0; transform: translate3d(-50%, -0.22rem, 0) scale(0.98); }
+    100% { opacity: 0; transform: translate3d(-50%, -0.22rem, 0) scale(0.98); }
+}
+
+@keyframes bookingMapCamera {
+    0%, 16% { transform: translate3d(0, 0, 0) scale(1); }
+    20% { transform: translate3d(-1%, 1%, 0) scale(1.025); }
+    25.5% { transform: translate3d(-2.2%, 0.5%, 0) scale(1.065); }
+    31.5% { transform: translate3d(1.4%, -1.6%, 0) scale(1.09); }
+    36%, 100% { transform: translate3d(1%, -1%, 0) scale(1.075); }
+}
+
+@keyframes bookingMapRouteDraw {
+    0%, 19% { opacity: 0; stroke-dashoffset: 220; }
+    20% { opacity: 1; stroke-dashoffset: 220; }
+    29% { opacity: 1; stroke-dashoffset: 0; }
+    34% { opacity: 0.75; stroke-dashoffset: 0; }
+    36%, 100% { opacity: 0; stroke-dashoffset: 0; }
+}
+
+@keyframes bookingMapPinDrop {
+    0%, 24% { opacity: 0; transform: translateY(-0.5rem) scale(0.68); }
+    27% { opacity: 1; transform: translateY(0.08rem) scale(1.12); }
+    29%, 32.5% { opacity: 1; transform: translateY(0) scale(1); }
+    35.5%, 100% { opacity: 0; transform: translateY(0) scale(0.9); }
+}
+
+@keyframes bookingMapStatus {
+    0%, 25% { opacity: 0; transform: translateY(-0.25rem); }
+    28%, 32.5% { opacity: 1; transform: translateY(0); }
+    35.5%, 100% { opacity: 0; transform: translateY(-0.1rem); }
+}
+
+@keyframes bookingIntroCleanSweep {
+    0%, 52% { opacity: 0; transform: translate3d(0, 0, 0) skewX(-14deg); }
+    54% { opacity: 0.28; transform: translate3d(24%, 0, 0) skewX(-14deg); }
+    62.5% { opacity: 0.58; transform: translate3d(480%, 0, 0) skewX(-14deg); }
+    64% { opacity: 0.34; transform: translate3d(480%, 0, 0) skewX(-14deg); }
+    71.5% { opacity: 0.52; transform: translate3d(100%, 0, 0) skewX(-14deg); }
+    73% { opacity: 0.32; transform: translate3d(100%, 0, 0) skewX(-14deg); }
+    74.3% { opacity: 0.18; transform: translate3d(110%, 0, 0) skewX(-14deg); }
+    76%, 100% { opacity: 0; transform: translate3d(118%, 0, 0) skewX(-14deg); }
+}
+
+@keyframes bookingIntroWetCleanRun {
+    0%, 52% { opacity: 0; transform: translate3d(-100%, 0.1rem, 0); }
+    54% { opacity: 1; transform: translate3d(-92%, 0.12rem, 0); }
+    62.5%, 64% { opacity: 1; transform: translate3d(-16%, -0.14rem, 0); }
+    71.5%, 73% { opacity: 1; transform: translate3d(-72%, 0.09rem, 0); }
+    74.3% { opacity: 0.72; transform: translate3d(-70%, -0.02rem, 0); }
+    76%, 100% { opacity: 0; transform: translate3d(-68%, -0.12rem, 0); }
+}
+
+@keyframes bookingIntroWaterDrop {
+    0% { opacity: 0; transform: translate3d(0, -0.42rem, 0) rotate(42deg) scale(0.55); }
+    34% { opacity: 1; }
+    72% { opacity: 0.82; transform: translate3d(0, 0.42rem, 0) rotate(42deg) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, 0.7rem, 0) rotate(42deg) scale(0.3); }
+}
+
+@keyframes bookingClothFabricMotion {
+    0%, 52%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) skewX(0deg) scale(1); }
+    54% { transform: translate3d(-0.03rem, 1px, 0) rotate(-3deg) skewX(-1deg) scale(1.01, 0.99); }
+    62.5% { transform: translate3d(0.05rem, -1px, 0) rotate(6.5deg) skewX(-3deg) scale(1.025, 0.975); }
+    64% { transform: translate3d(0.01rem, 0, 0) rotate(1.5deg) skewX(-0.7deg) scale(1.008, 0.994); }
+    71.5% { transform: translate3d(-0.06rem, 1px, 0) rotate(-7deg) skewX(4deg) scale(0.985, 1.02); }
+    73% { transform: translate3d(-0.01rem, 0, 0) rotate(-1.5deg) skewX(0.7deg) scale(0.997, 1.006); }
+    74.3% { transform: translate3d(0, -1px, 0) rotate(0deg) skewX(0deg) scale(0.995); }
+    76% { transform: translate3d(0, 0, 0) rotate(0deg) skewX(0deg) scale(1); }
+}
+
+@keyframes bookingClothPolishHighlight {
+    0%, 52%, 100% { opacity: 0; background-position: 145% 50%; }
+    54% { opacity: 0.18; background-position: 135% 50%; }
+    59% { opacity: 0.92; background-position: 55% 50%; }
+    62.5% { opacity: 0.42; background-position: -35% 50%; }
+    64% { opacity: 0.12; background-position: -45% 50%; }
+    67.5% { opacity: 0.88; background-position: 45% 50%; }
+    71.5% { opacity: 0.46; background-position: 135% 50%; }
+    73% { opacity: 0.14; background-position: 145% 50%; }
+    76% { opacity: 0; background-position: 150% 50%; }
+}
+
+@keyframes bookingIntroFoamFloat {
+    0% { opacity: 0; transform: translate3d(0.28rem, 0.36rem, 0) scale(0.45); }
+    24% { opacity: 0.96; transform: translate3d(0.08rem, 0.08rem, 0) scale(0.86); }
+    62% { opacity: 0.7; transform: translate3d(-0.2rem, -0.32rem, 0) scale(1.02); }
+    100% { opacity: 0; transform: translate3d(-0.48rem, -0.72rem, 0) scale(1.16); }
+}
+
+@keyframes bookingClothFoamWake {
+    0% { opacity: 0; transform: translate3d(0.34rem, 0.18rem, 0) scale(0.72); }
+    24% { opacity: 0.96; transform: translate3d(0.08rem, 0.04rem, 0) scale(0.92); }
+    62% { opacity: 0.74; transform: translate3d(-0.2rem, -0.14rem, 0) scale(1.02); }
+    100% { opacity: 0; transform: translate3d(-0.58rem, -0.46rem, 0) scale(1.14); }
+}
+
+@keyframes bookingClothWaterWake {
+    0% { opacity: 0.2; transform: translate3d(0.28rem, 0.06rem, 0) scale(0.78, 0.76); }
+    30% { opacity: 0.94; transform: translate3d(0.04rem, 0, 0) scale(1, 1); }
+    72% { opacity: 0.7; transform: translate3d(-0.2rem, -0.05rem, 0) scale(1.04, 1.02); }
+    100% { opacity: 0.08; transform: translate3d(-0.5rem, -0.14rem, 0) scale(1.12, 1.08); }
+}
+
+@keyframes bookingFoamSpray {
+    0% { opacity: 0.52; transform: translate3d(-0.18rem, 0.14rem, 0) scale(0.82); }
+    32% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    76% { opacity: 0.9; transform: translate3d(0.18rem, -0.12rem, 0) scale(1.07); }
+    100% { opacity: 0.26; transform: translate3d(0.46rem, -0.34rem, 0) scale(1.16); }
+}
+
+@keyframes bookingWaterMistBurst {
+    0% { opacity: 0.28; transform: translate3d(-0.16rem, 0.1rem, 0) rotate(-2deg) scale(0.8); }
+    28% { opacity: 0.92; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    72% { opacity: 0.76; transform: translate3d(0.2rem, -0.1rem, 0) rotate(1deg) scale(1.06); }
+    100% { opacity: 0.12; transform: translate3d(0.48rem, -0.32rem, 0) rotate(2deg) scale(1.16); }
+}
+
+@keyframes bookingIntroVacuumRun {
+    0%, 73% { opacity: 0; transform: translate3d(var(--vac-left), 0.08rem, 0); }
+    75% { opacity: 0.98; transform: translate3d(var(--vac-left), 0.08rem, 0); }
+    79% { opacity: 0.98; transform: translate3d(var(--vac-mid-right), -0.05rem, 0); }
+    81%, 82% { opacity: 0.98; transform: translate3d(var(--vac-right), 0.02rem, 0); }
+    85% { opacity: 0.98; transform: translate3d(var(--vac-mid-left), 0.1rem, 0); }
+    87%, 88.2% { opacity: 0.98; transform: translate3d(var(--vac-left), 0.08rem, 0); }
+    91.8% { opacity: 0.98; transform: translate3d(var(--vac-mid-right), -0.06rem, 0); }
+    93.5%, 94.6% { opacity: 0.98; transform: translate3d(var(--vac-right), 0.03rem, 0); }
+    96.8% { opacity: 0.98; transform: translate3d(var(--vac-mid-left), 0.08rem, 0); }
+    98.2% { opacity: 0.98; transform: translate3d(var(--vac-settle), -0.02rem, 0); }
+    99.2% { opacity: 0.98; transform: translate3d(0.1rem, 0, 0); }
+    99.7%, 100% { opacity: 0; transform: translate3d(0.4rem, 0, 0); }
+}
+
+@keyframes bookingIntroVacuumContact {
+    0%, 100% { transform: translate3d(0, 1px, 0) rotate(0.5deg) scale(0.99); }
+    28% { transform: translate3d(0, -0.5px, 0) rotate(-0.45deg) scale(1.008); }
+    63% { transform: translate3d(0, 0.6px, 0) rotate(0.2deg) scale(0.997); }
+    82% { transform: translate3d(0, -0.4px, 0) rotate(-0.25deg) scale(1.004); }
+}
+
+@keyframes bookingIntroSuctionVortex {
+    0%, 100% { opacity: 0.32; transform: translate3d(-0.16rem, 0, 0) scale(0.88, 0.82); }
+    38% { opacity: 0.82; transform: translate3d(0.05rem, -0.03rem, 0) scale(1.03, 1.04); }
+    72% { opacity: 0.58; transform: translate3d(0.12rem, 0.03rem, 0) scale(0.97, 0.91); }
+}
+
+@keyframes bookingIntroSuctionSpiral {
+    0% { opacity: 0.24; transform: translateY(-50%) rotate(0deg) scale(1.08, 0.88); }
+    50% { opacity: 0.9; transform: translateY(-50%) rotate(180deg) scale(0.82, 1); }
+    100% { opacity: 0.24; transform: translateY(-50%) rotate(360deg) scale(1.08, 0.88); }
+}
+
+@keyframes bookingIntroSuctionParticle {
+    0% { opacity: 0; transform: translate3d(-0.22rem, 0, 0) rotate(0deg) scale(1.2); }
+    14% { opacity: 0.9; }
+    58% { opacity: 0.78; transform: translate3d(2.12rem, var(--suction-mid-y), 0) rotate(145deg) scale(0.72); }
+    100% { opacity: 0; transform: translate3d(3.52rem, var(--suction-end-y), 0) rotate(320deg) scale(0.08); }
+}
+
+@keyframes bookingIntroTrailVortex {
+    0%, 100% { opacity: 0.32; transform: translate3d(0.16rem, 0, 0) scale(0.88, 0.82); }
+    38% { opacity: 0.82; transform: translate3d(-0.05rem, -0.03rem, 0) scale(1.03, 1.04); }
+    72% { opacity: 0.58; transform: translate3d(-0.12rem, 0.03rem, 0) scale(0.97, 0.91); }
+}
+
+@keyframes bookingIntroTrailSpiral {
+    0% { opacity: 0.24; transform: translateY(-50%) rotate(360deg) scale(1.08, 0.88); }
+    50% { opacity: 0.9; transform: translateY(-50%) rotate(180deg) scale(0.82, 1); }
+    100% { opacity: 0.24; transform: translateY(-50%) rotate(0deg) scale(1.08, 0.88); }
+}
+
+@keyframes bookingIntroTrailParticle {
+    0% { opacity: 0; transform: translate3d(0.22rem, 0, 0) rotate(0deg) scale(1.2); }
+    14% { opacity: 0.9; }
+    58% { opacity: 0.78; transform: translate3d(var(--trail-mid-distance), var(--trail-mid-y), 0) rotate(-145deg) scale(0.72); }
+    100% { opacity: 0; transform: translate3d(var(--trail-distance), var(--trail-end-y), 0) rotate(-320deg) scale(0.08); }
+}
+
+@keyframes bookingBikeRoadReveal {
+    0%, 28% { opacity: 0; transform: scaleX(0.74); }
+    31% { opacity: 0.38; transform: scaleX(0.86); }
+    36%, 51% { opacity: 0.82; transform: scaleX(1); }
+    56% { opacity: 0.34; transform: scaleX(0.96); }
+    59%, 100% { opacity: 0; transform: scaleX(0.9); }
+}
+
+@keyframes bookingRoadRush {
+    from { transform: translate3d(-44%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes bookingIntroRiderRun {
+    0%, 30% { opacity: 0; transform: translate3d(-100%, 0, 0); }
+    32% { opacity: 1; transform: translate3d(-98%, 0, 0); animation-timing-function: cubic-bezier(0.2, 0.72, 0.24, 1); }
+    38% { opacity: 1; transform: translate3d(-66%, 0, 0); }
+    45% { opacity: 1; transform: translate3d(-28%, 0, 0); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+    51% { opacity: 1; transform: translate3d(-3%, 0, 0); }
+    53%, 56% { opacity: 1; transform: translate3d(0, 0, 0); }
+    59%, 100% { opacity: 0; transform: translate3d(1.5%, 0, 0); }
+}
+
+@keyframes bookingRiderLean {
+    0%, 30% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    33% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+    38% { transform: translate3d(0, -0.08rem, 0) rotate(-5deg); }
+    46% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+    51% { transform: translate3d(0, 0.12rem, 0) rotate(2deg); }
+    53% { transform: translate3d(0, -0.04rem, 0) rotate(-0.7deg); }
+    55%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes bookingRiderEnginePulse {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    42% { transform: translate3d(0, -0.6px, 0) scale(1.003); }
+    72% { transform: translate3d(0, 0.35px, 0) scale(0.999); }
+}
+
+@keyframes bookingRiderSpeedlines {
+    0%, 30% { opacity: 0; transform: scaleX(0.42); }
+    33% { opacity: 0.56; transform: scaleX(0.62); }
+    38%, 46% { opacity: 1; transform: scaleX(1); }
+    50% { opacity: 0.72; transform: scaleX(0.78); }
+    53%, 100% { opacity: 0; transform: scaleX(0.38); }
+}
+
+@keyframes bookingRiderHeadlight {
+    0%, 31% { opacity: 0; transform: scaleX(0.5); }
+    35%, 47% { opacity: 0.74; transform: scaleX(1); }
+    51% { opacity: 0.28; transform: scaleX(0.7); }
+    53%, 100% { opacity: 0; transform: scaleX(0.48); }
+}
+
+@keyframes bookingDoorstepArrival {
+    0%, 27% { opacity: 0; transform: translate3d(0, 0.35rem, 0) scale(0.72); }
+    30% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    50% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    53% { opacity: 1; transform: translate3d(0, -0.08rem, 0) scale(1.13); }
+    55%, 57% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    60%, 100% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.92); }
+}
+
+@keyframes bookingDoorstepRing {
+    0%, 50% { opacity: 0; transform: scale(0.58); }
+    53% { opacity: 0.9; transform: scale(0.88); }
+    57% { opacity: 0; transform: scale(1.8); }
+    100% { opacity: 0; transform: scale(1.8); }
+}
+
+@keyframes bookingDoorstepLabel {
+    0%, 50% { opacity: 0; transform: translate3d(-50%, 0.28rem, 0) scale(0.82); }
+    53% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1.05); }
+    55%, 58% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+    60%, 100% { opacity: 0; transform: translate3d(-50%, -0.12rem, 0) scale(0.94); }
+}
+
+@keyframes bookingIntroGlint {
+    0%, 92% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+    95% { opacity: 1; transform: scale(1.15) rotate(40deg); }
+    98% { opacity: 0; transform: scale(0.35) rotate(82deg); }
+    100% { opacity: 0; transform: scale(0.2) rotate(82deg); }
+}
+
+@keyframes bookingIntroEdgeShine {
+    0%, 93% { opacity: 0; transform: translate3d(0, 0, 0); }
+    95% { opacity: 1; }
+    98% { opacity: 1; transform: translate3d(440%, 0, 0); }
+    99%, 100% { opacity: 0; transform: translate3d(460%, 0, 0); }
+}
+
+.premium-services-loader {
+    grid-column: 1 / -1;
+    padding: 1rem;
+    border: 1px solid rgba(246, 200, 76, 0.24);
+    border-radius: var(--radius-lg);
+    background:
+        radial-gradient(circle at 12% 0%, rgba(246, 200, 76, 0.14), transparent 34%),
+        linear-gradient(145deg, rgba(28, 28, 28, 0.96), rgba(13, 13, 13, 0.98));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 42px rgba(0, 0, 0, 0.22);
+    overflow: hidden;
+    animation: premiumLoaderArrive 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.premium-loader-heading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    text-align: left;
+}
+
+.premium-loader-heading strong,
+.premium-loader-heading small {
+    display: block;
+}
+
+.premium-loader-heading strong {
+    color: var(--text-gold);
+    font-size: 0.95rem;
+}
+
+.premium-loader-heading small {
+    margin-top: 0.12rem;
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+}
+
+.premium-loader-mark {
+    width: 2.6rem;
+    height: 2.6rem;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid rgba(246, 200, 76, 0.42);
+    border-radius: 50%;
+    color: var(--primary);
+    background: rgba(246, 200, 76, 0.08);
+    box-shadow: 0 0 0 0 rgba(246, 200, 76, 0.34);
+    animation: premiumMarkPulse 1.45s ease-in-out infinite;
+}
+
+.premium-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.7rem;
+}
+
+.premium-skeleton-card {
+    position: relative;
+    min-height: 8.4rem;
+    padding: 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.035);
+    overflow: hidden;
+    opacity: 0;
+    animation: premiumSkeletonRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--skeleton-delay) forwards;
+}
+
+.premium-skeleton-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-125%);
+    background: linear-gradient(105deg, transparent 30%, rgba(246, 200, 76, 0.16) 48%, rgba(255, 255, 255, 0.16) 52%, transparent 70%);
+    animation: premiumSkeletonSweep 1.65s ease-in-out var(--skeleton-delay) infinite;
+}
+
+.premium-skeleton-icon,
+.premium-skeleton-line {
+    display: block;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(246, 200, 76, 0.12), rgba(246, 200, 76, 0.28), rgba(246, 200, 76, 0.12));
+}
+
+.premium-skeleton-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: 2.1rem;
+    border-radius: 0.7rem;
+}
+
+.premium-skeleton-line {
+    height: 0.48rem;
+    margin-top: 0.55rem;
+}
+
+.premium-skeleton-line.line-wide { width: 76%; }
+.premium-skeleton-line.line-short { width: 46%; }
+
+.service-card-premium-reveal {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.965;
+    will-change: opacity, translate, scale;
+    animation: cleanCardReveal 0.95s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay) forwards;
+}
+
+@property --clean-orbit-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.cleaning-sparkle-rollout {
+    --clean-orbit-angle: 0deg;
+    position: absolute;
+    inset: 3px;
+    z-index: 6;
+    border-radius: calc(var(--radius-lg) - 3px);
+    pointer-events: none;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.service-card-sparkle-rollout .cleaning-sparkle-rollout {
+    opacity: 1;
+    box-shadow:
+        inset 0 0 0 1px rgba(226, 252, 255, 0.16),
+        inset 0 0 18px rgba(246, 200, 76, 0.07),
+        0 0 16px rgba(115, 229, 247, 0.08);
+}
+
+.service-card-sparkle-rollout {
+    --sparkle-rounds: 1;
+    --sparkle-start: 0ms;
+}
+
+/* The card orbit runs once by default; the first page-load cycle overrides it to two rounds. */
+.service-card-sparkle-rollout .cleaning-sparkle-rollout::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    background: conic-gradient(
+        from var(--clean-orbit-angle),
+        transparent 0deg 250deg,
+        rgba(102, 225, 246, 0.24) 274deg,
+        rgba(226, 252, 255, 1) 302deg,
+        #ffd95f 326deg,
+        transparent 352deg 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: cleanOrbitBorder 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 160ms) var(--sparkle-rounds) both;
+}
+
+.orbit-clean-star,
+.corner-clean-spark {
+    position: absolute;
+    display: block;
+    background: linear-gradient(135deg, #e7fbff 12%, #ffffff 42%, #f6c84c 72%, #8eeaff 100%);
+    clip-path: polygon(50% 0%, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0% 50%, 39% 38%);
+    opacity: 0;
+    filter: drop-shadow(0 0 5px rgba(224, 251, 255, 1)) drop-shadow(0 0 11px rgba(246, 200, 76, 0.95));
+}
+
+.orbit-clean-star {
+    width: 15px;
+    height: 15px;
+    left: 8%;
+    top: -2px;
+}
+
+.star-trail-one {
+    width: 9px;
+    height: 9px;
+    filter: drop-shadow(0 0 6px rgba(136, 234, 255, 1));
+}
+
+.star-trail-two {
+    width: 6px;
+    height: 6px;
+    filter: drop-shadow(0 0 5px rgba(246, 200, 76, 1));
+}
+
+.service-card-sparkle-rollout .star-main {
+    animation: cleanStarPerimeter 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 170ms) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-rollout .star-trail-one {
+    animation: cleanStarPerimeter 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 255ms) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-rollout .star-trail-two {
+    animation: cleanStarPerimeter 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 335ms) var(--sparkle-rounds) both;
+}
+
+.corner-clean-spark {
+    width: 15px;
+    height: 15px;
+}
+
+.spark-top-right { top: 2px; right: 2px; }
+.spark-bottom-right { right: 2px; bottom: 2px; }
+.spark-bottom-left { bottom: 2px; left: 2px; }
+.spark-top-left { top: 2px; left: 2px; }
+
+.service-card-sparkle-rollout .spark-top-right {
+    animation: cleanCornerBurstCycle 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 0.55s) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-rollout .spark-bottom-right {
+    animation: cleanCornerBurstCycle 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 1.02s) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-rollout .spark-bottom-left {
+    animation: cleanCornerBurstCycle 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 1.5s) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-rollout .spark-top-left {
+    animation: cleanCornerBurstCycle 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 1.98s) var(--sparkle-rounds) both;
+}
+
+.service-card-sparkle-initial {
+    --sparkle-rounds: 2;
+    --sparkle-start: 1100ms;
+}
+
+.service-card-sparkle-repeat {
+    --sparkle-rounds: 1;
+    --sparkle-start: 0ms;
+}
+
+/* Only the first page-load cycle gets the final diagonal polished-glass reflection. */
+.service-card-sparkle-rollout.service-card-sparkle-initial .cleaning-sparkle-rollout::after {
+    content: "";
+    position: absolute;
+    inset: -35%;
+    background: linear-gradient(112deg, transparent 38%, rgba(210, 249, 255, 0.16) 47%, rgba(255, 244, 193, 0.24) 51%, transparent 60%);
+    opacity: 0;
+    transform: translateX(-45%);
+    animation: cleanPolishedReflection 0.9s ease-out calc(var(--reveal-delay) + var(--sparkle-start) + 4.75s) both;
+}
+
+@keyframes premiumLoaderArrive {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes premiumMarkPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(246, 200, 76, 0.3); }
+    50% { transform: scale(1.08) rotate(5deg); box-shadow: 0 0 0 0.65rem rgba(246, 200, 76, 0); }
+}
+
+@keyframes premiumSkeletonRise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes premiumSkeletonSweep {
+    0% { transform: translateX(-125%); }
+    68%, 100% { transform: translateX(125%); }
+}
+
+@keyframes cleanCardReveal {
+    from { opacity: 0; translate: 0 22px; scale: 0.965; }
+    to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes cleanOrbitBorder {
+    0% { --clean-orbit-angle: 0deg; opacity: 0; }
+    8% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { --clean-orbit-angle: 360deg; opacity: 0; }
+}
+
+@keyframes cleanStarPerimeter {
+    0% { left: 8%; top: -2px; opacity: 0; rotate: 0deg; scale: 0.45; }
+    5% { opacity: 1; scale: 1; }
+    22% { left: calc(100% - 9px); top: -2px; rotate: 150deg; scale: 1; }
+    27% { left: calc(100% - 7px); top: 15%; rotate: 190deg; scale: 1.25; }
+    47% { left: calc(100% - 7px); top: calc(100% - 9px); rotate: 330deg; scale: 1; }
+    52% { left: 72%; top: calc(100% - 7px); rotate: 370deg; scale: 1.2; }
+    72% { left: -2px; top: calc(100% - 7px); rotate: 510deg; scale: 1; }
+    77% { left: -2px; top: 68%; rotate: 550deg; scale: 1.2; }
+    95% { left: -2px; top: -2px; opacity: 1; rotate: 690deg; scale: 1; }
+    100% { left: 8%; top: -2px; opacity: 0; rotate: 720deg; scale: 0.4; }
+}
+
+@keyframes cleanCornerBurstCycle {
+    0% { opacity: 0; scale: 0.2; rotate: 0deg; }
+    5% { opacity: 1; scale: 1.65; rotate: 40deg; }
+    12% { opacity: 0; scale: 0.35; rotate: 90deg; }
+    100% { opacity: 0; scale: 0.2; rotate: 90deg; }
+}
+
+@keyframes cleanPolishedReflection {
+    0% { opacity: 0; transform: translateX(-45%); }
+    35% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(45%); }
+}
+
+@media (max-width: 640px) {
+    .booking-intro-card {
+        padding: 1.2rem 0.9rem 5.5rem;
+        border-radius: 1.15rem;
+    }
+
+    .booking-intro .booking-description {
+        font-size: 0.82rem;
+        line-height: 1.55;
+    }
+
+    .booking-clean-pad {
+        width: 2.9rem;
+        height: 1.75rem;
+    }
+
+    .booking-clean-pad::before {
+        top: -0.78rem;
+        left: 12%;
+        width: 4.6rem;
+        height: 2.9rem;
+    }
+
+    .booking-clean-pad::after {
+        top: -0.9rem;
+        left: 18%;
+        width: 5.3rem;
+        height: 3.1rem;
+        transform-origin: left center;
+    }
+
+    .booking-clean-trail {
+        right: 2.62rem;
+        bottom: -0.04rem;
+        width: 2.85rem;
+        height: 1.65rem;
+        opacity: 1;
+    }
+
+    .booking-water-one { --drop-left: 2.48rem; --drop-top: -0.12rem; }
+    .booking-water-two { --drop-left: 3.02rem; --drop-top: 0.3rem; }
+    .booking-water-three { --drop-left: 2.02rem; --drop-top: 0.08rem; }
+    .booking-water-four { --drop-left: 3.3rem; --drop-top: -0.08rem; }
+    .booking-water-five { --drop-left: 2.58rem; --drop-top: 0.6rem; }
+    .booking-water-six { --drop-left: 2.16rem; --drop-top: 0.34rem; }
+    .booking-water-seven { --drop-left: 3.62rem; --drop-top: 0.1rem; }
+    .booking-water-eight { --drop-left: 1.84rem; --drop-top: 0.72rem; }
+    .booking-water-nine { --drop-left: 2.92rem; --drop-top: -0.32rem; }
+    .booking-water-ten { --drop-left: 3.84rem; --drop-top: 0.62rem; }
+
+    .booking-foam-one { --foam-left: 2.82rem; }
+    .booking-foam-two { --foam-left: 2.55rem; }
+    .booking-foam-three { --foam-left: 3.1rem; }
+    .booking-foam-four { --foam-left: 3.38rem; }
+    .booking-foam-five { --foam-left: 2.3rem; }
+    .booking-foam-six { --foam-left: 2.88rem; }
+    .booking-foam-seven { --foam-left: 3.36rem; }
+    .booking-foam-eight { --foam-left: 1.96rem; }
+    .booking-foam-nine { --foam-left: 3.58rem; }
+    .booking-foam-ten { --foam-left: 2.12rem; }
+    .booking-foam-eleven { --foam-left: 3rem; --foam-top: 0.9rem; }
+    .booking-foam-twelve { --foam-left: 3.72rem; }
+    .booking-foam-thirteen { --foam-left: 1.78rem; --foam-top: 0.84rem; }
+    .booking-foam-fourteen { --foam-left: 3.92rem; --foam-top: 0.02rem; }
+    .booking-foam-fifteen { --foam-left: 3.68rem; --foam-top: 0.96rem; }
+    .booking-foam-sixteen { --foam-left: 1.8rem; --foam-top: 0.1rem; }
+    .booking-foam-seventeen { --foam-left: 2.64rem; --foam-top: 1.08rem; }
+    .booking-foam-eighteen { --foam-left: 4.06rem; --foam-top: 0.52rem; }
+
+    .booking-vacuum-track {
+        --vac-left: -3.8rem;
+        --vac-right: 3.6rem;
+        --vac-mid-left: -1.65rem;
+        --vac-mid-right: 2.25rem;
+        --vac-settle: 0.42rem;
+        height: 3.7rem;
+    }
+
+    .booking-vacuum-nozzle {
+        left: calc(50% - 2.425rem);
+        bottom: -0.22rem;
+        width: 4.85rem;
+        height: 3.1rem;
+    }
+
+    .booking-vacuum-trail {
+        --trail-distance: -2.58rem;
+        --trail-mid-distance: -1.52rem;
+        left: calc(50% + 1.7rem);
+        width: 2.75rem;
+        height: 1.55rem;
+    }
+
+    .booking-vacuum-pull {
+        left: calc(50% - 4.95rem);
+        transform: scale(0.85);
+        transform-origin: right bottom;
+    }
+
+    .booking-clean-track,
+    .booking-vacuum-track {
+        bottom: 0.58rem;
+    }
+
+    .booking-rider-track {
+        height: 2.65rem;
+    }
+
+    .booking-rider-wrap {
+        right: 2.35rem;
+        width: 3.63rem;
+    }
+
+    .booking-rider-speedlines {
+        left: -2.19rem;
+    }
+
+    .booking-rider-headlight {
+        right: -1.13rem;
+        width: 1.78rem;
+        height: 0.65rem;
+    }
+
+    .booking-doorstep-target {
+        right: 0.48rem;
+        width: 2.12rem;
+        height: 2.12rem;
+    }
+
+    .booking-doorstep-label {
+        bottom: calc(100% + 0.3rem);
+        padding: 0.2rem 0.38rem;
+        font-size: 0.42rem;
+    }
+
+    .booking-bike-road {
+        right: 0.5rem;
+        left: 0.5rem;
+    }
+
+    .booking-map-stage {
+        width: 10.8rem;
+    }
+
+    .premium-skeleton-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+
+    .premium-skeleton-card {
+        min-height: 6.8rem;
+        padding: 0.65rem;
+    }
+
+    .premium-skeleton-icon {
+        width: 1.8rem;
+        height: 1.8rem;
+        margin-bottom: 1.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .booking-intro,
+    .booking-intro-card,
+    .booking-intro-card::after,
+    .booking-phone-stage,
+    .booking-phone-screen::after,
+    .booking-phone-button,
+    .booking-phone-button::after,
+    .booking-phone-confirm,
+    .booking-phone-caption,
+    .booking-map-stage,
+    .booking-map-viewport,
+    .booking-map-route path,
+    .booking-map-destination,
+    .booking-map-status,
+    .booking-clean-sweep,
+    .booking-clean-track,
+    .booking-clean-trail::before,
+    .booking-clean-trail::after,
+    .booking-clean-pad,
+    .booking-clean-cloth,
+    .booking-clean-cloth::after,
+    .booking-clean-pad::before,
+    .booking-clean-pad::after,
+    .booking-water-drop,
+    .booking-foam,
+    .booking-vacuum-track,
+    .booking-vacuum-nozzle,
+    .booking-vacuum-trail::before,
+    .booking-vacuum-trail::after,
+    .booking-trail-particle,
+    .booking-vacuum-pull::before,
+    .booking-vacuum-pull::after,
+    .booking-suction-particle,
+    .booking-bike-road,
+    .booking-bike-road::before,
+    .booking-rider-track,
+    .booking-rider-wrap,
+    .booking-service-rider,
+    .booking-rider-speedlines,
+    .booking-rider-headlight,
+    .booking-doorstep-target,
+    .booking-doorstep-ring,
+    .booking-doorstep-label,
+    .booking-glint,
+    .premium-services-loader,
+    .premium-loader-mark,
+    .premium-skeleton-card,
+    .premium-skeleton-card::after,
+    .service-card-premium-reveal,
+    .cleaning-sparkle-rollout,
+    .cleaning-sparkle-rollout::before,
+    .cleaning-sparkle-rollout::after,
+    .orbit-clean-star,
+    .corner-clean-spark {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        animation-delay: 0ms !important;
+    }
+
+    .booking-intro-card::after,
+    .booking-intro-fx {
+        display: none !important;
+    }
+
+    .cleaning-sparkle-rollout {
+        display: none !important;
+    }
+}
+
+/* ===== KWIKKWASH VISIBILITY OPTIMIZATION ===== */
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *::before,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-fx *::after,
+:is(html.kwa-page-hidden .booking-intro, .booking-intro.kwa-offscreen) .booking-intro-card::after {
+    animation-play-state: paused !important;
+}
+
+/* ===== KWIKKWASH SCROLL PRIORITY ===== */
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout {
+    visibility: hidden !important;
+    transition: none !important;
+}
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout *,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout::before,
+html:is(.kwa-scroll-active, .kwa-page-hidden) .cleaning-sparkle-rollout::after {
+    animation-play-state: paused !important;
+}
+
+/* ===== KWIKKWASH TRANSFORM SPARKLE ENGINE ===== */
+.kwa-orbit-border { display: none; }
+@supports (container-type: size) and (width: 1cqmax) and (translate: 0px 0px) {
+    .cleaning-sparkle-rollout { container-type: size; }
+    .cleaning-sparkle-rollout .orbit-clean-star { left: 0; top: 0; transition: none; }
+    .cleaning-sparkle-rollout .corner-clean-spark { transition: none; }
+    .service-card-sparkle-rollout .orbit-clean-star { animation-name: kwaStarTransform; }
+    .service-card-sparkle-rollout .cleaning-sparkle-rollout::before { content: none; animation: none; }
+    .service-card-sparkle-rollout .kwa-orbit-border {
+        display: block; position: absolute; inset: 0; padding: 2px; border-radius: inherit; overflow: hidden; pointer-events: none;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .service-card-sparkle-rollout .kwa-orbit-border::before {
+        content: ""; position: absolute; left: 50%; top: 50%; width: 200cqmax; height: 200cqmax;
+        background: conic-gradient(transparent 0deg 250deg, rgba(102,225,246,0.24) 274deg, rgba(226,252,255,1) 302deg, #ffd95f 326deg, transparent 352deg 360deg);
+        animation: kwaOrbitRotation 2.15s linear calc(var(--reveal-delay) + var(--sparkle-start) + 160ms) var(--sparkle-rounds) both;
+    }
+    @keyframes kwaOrbitRotation {
+        0% { transform: translate(-50%,-50%) rotate(0deg); opacity: 0; }
+        8%, 88% { opacity: 1; }
+        100% { transform: translate(-50%,-50%) rotate(360deg); opacity: 0; }
+    }
+    @keyframes kwaStarTransform {
+        0% { translate: 8cqw -2px; opacity: 0; rotate: 0deg; scale: 0.45; }
+        5% { opacity: 1; scale: 1; }
+        22% { translate: calc(100cqw - 9px) -2px; rotate: 150deg; scale: 1; }
+        27% { translate: calc(100cqw - 7px) 15cqh; rotate: 190deg; scale: 1.25; }
+        47% { translate: calc(100cqw - 7px) calc(100cqh - 9px); rotate: 330deg; scale: 1; }
+        52% { translate: 72cqw calc(100cqh - 7px); rotate: 370deg; scale: 1.2; }
+        72% { translate: -2px calc(100cqh - 7px); rotate: 510deg; scale: 1; }
+        77% { translate: -2px 68cqh; rotate: 550deg; scale: 1.2; }
+        95% { translate: -2px -2px; opacity: 1; rotate: 690deg; scale: 1; }
+        100% { translate: 8cqw -2px; opacity: 0; rotate: 720deg; scale: 0.4; }
+    }
+    html:is(.kwa-scroll-active, .kwa-page-hidden) .kwa-orbit-border::before { animation-play-state: paused !important; }
+}
+
+
+/* ===== KWIKKWASH COMPACT ENHANCE BOOKING ===== */
+#bookingConfirmPopup .kwa-enhance-box { width:100%; max-width:380px; max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); }
+.kwa-enhance-box .confirm-header { flex-shrink:0; padding:1rem .85rem; }
+.kwa-enhance-box .confirm-header h3 { font-size:1.05rem; line-height:1.35; }
+.kwa-enhance-box .confirm-body { min-height:0; padding:.95rem; overflow-y:auto; overscroll-behavior:contain; }
+.kwa-enhance-box .kwa-enhance-card { display:block; padding:.85rem; margin:0 0 .65rem; cursor:default; }
+.kwa-enhance-card .confirm-membership-copy small { font-size:.68rem; }
+.kwa-enhance-card .confirm-membership-copy strong { font-size:1.05rem; }
+.kwa-enhance-card .confirm-membership-copy em { font-size:.8rem; }
+.kwa-enhance-benefit { color:var(--primary); font-size:clamp(1.15rem,4.5vw,1.45rem); font-weight:800; line-height:1.25; margin:.7rem 0 .4rem; overflow-wrap:anywhere; }
+.kwa-enhance-box .confirm-membership-pitch { font-size:.82rem; line-height:1.5; margin:0 0 .65rem; color:var(--text-secondary); }
+.kwa-enhance-box .confirm-wallet-note { margin:.5rem 0; padding:.7rem; font-size:.8rem; }
+.kwa-enhance-box .confirm-detail-row { align-items:center; gap:.65rem; padding:.65rem 0; }
+.kwa-enhance-box .confirm-label { font-size:.82rem; min-width:0; }
+.kwa-enhance-box .confirm-value { flex-shrink:0; font-size:.95rem; }
+.kwa-enhance-box .kwa-enhance-actions { display:flex; flex-direction:column; flex-shrink:0; gap:.5rem; padding:.8rem .95rem; }
+.kwa-enhance-actions .confirm-btn { flex:none; width:100%; min-height:44px; padding:.65rem; font-size:.85rem; line-height:1.35; white-space:normal; }
+.kwa-enhance-actions .cancel { background:transparent; box-shadow:none; }
+.kwa-enhance-actions .confirm-btn:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+#kwaBookingAddons:empty { display:none; }
+.kwa-addon-loading { display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:58px; margin-top:.55rem; border:1px solid rgba(212,175,55,.18); border-radius:12px; color:#baa96d; font-size:.76rem; }
+.kwa-booking-addons { overflow:hidden; margin-top:.55rem; border:1px solid rgba(212,175,55,.34); border-radius:13px; background:linear-gradient(145deg,rgba(212,175,55,.085),rgba(10,10,10,.96) 52%); }
+.kwa-booking-addons > header { display:flex; align-items:center; justify-content:space-between; gap:.65rem; padding:.65rem .7rem; border-bottom:1px solid rgba(212,175,55,.18); }
+.kwa-booking-addons > header > span { display:grid; grid-template-columns:18px minmax(0,1fr); column-gap:.4rem; min-width:0; }
+.kwa-booking-addons > header i { grid-row:1 / 3; align-self:center; color:#f3c94f; }
+.kwa-booking-addons > header b { color:#f5edcf; font-size:.82rem; line-height:1.2; }
+.kwa-booking-addons > header small { color:#9f9576; font-size:.65rem; }
+.kwa-booking-addons > header > strong { flex:0 0 auto; color:#f3c94f; font-size:.88rem; }
+.kwa-addon-list { display:grid; }
+.kwa-addon-row { position:relative; display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:.55rem; min-height:52px; padding:.5rem .65rem; border-bottom:1px solid rgba(255,255,255,.065); cursor:pointer; transition:background .16s ease,border-color .16s ease; }
+.kwa-addon-row:last-child { border-bottom:0; }
+.kwa-addon-row:hover,.kwa-addon-row.is-selected { background:rgba(212,175,55,.085); }
+.kwa-addon-row input { position:absolute; opacity:0; pointer-events:none; }
+.kwa-addon-check { display:grid; place-items:center; width:22px; height:22px; border:1px solid rgba(212,175,55,.45); border-radius:7px; color:#d7b942; background:#111; font-size:.58rem; transition:transform .16s ease,background .16s ease,color .16s ease; }
+.kwa-addon-row.is-selected .kwa-addon-check { transform:rotate(45deg); color:#191405; background:linear-gradient(135deg,#ffe47c,#e8b62f); }
+.kwa-addon-copy { display:grid; gap:.14rem; min-width:0; }
+.kwa-addon-copy strong { overflow:hidden; color:#eee6cc; font-size:.76rem; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
+.kwa-addon-copy small { display:-webkit-box; overflow:hidden; color:#9c9788; font-size:.63rem; line-height:1.35; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.kwa-addon-row > b { flex:0 0 auto; color:#f0cb58; font-size:.74rem; white-space:nowrap; }
+.kwa-addon-more { display:flex; align-items:center; justify-content:center; gap:.4rem; width:100%; min-height:38px; border:0; border-top:1px solid rgba(212,175,55,.18); color:#d9bd59; background:rgba(212,175,55,.035); font:inherit; font-size:.7rem; font-weight:700; cursor:pointer; }
+.kwa-addon-more:focus-visible { outline:2px solid var(--primary); outline-offset:-3px; }
+.kwa-confirm-addon-row .confirm-label { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:.4rem; }
+.kwa-confirm-addon-row .confirm-label small { grid-column:2; display:block; max-width:210px; margin-top:.15rem; color:var(--text-muted); font-size:.65rem; line-height:1.35; overflow-wrap:anywhere; }
+@media (max-width:360px) { .kwa-addon-row { grid-template-columns:22px minmax(0,1fr) auto; gap:.42rem; padding:.48rem .52rem; } .kwa-addon-copy strong { font-size:.72rem; } .kwa-addon-row > b { font-size:.7rem; } }
+@media (max-width:360px) { #bookingConfirmPopup .kwa-enhance-box { max-width:100%; } .kwa-enhance-box .confirm-body { padding:.75rem; } .kwa-enhance-box .confirm-header { padding:.8rem .6rem; } .kwa-enhance-box .kwa-enhance-actions { padding:.65rem .75rem; } }
+@media (max-height:500px) { .kwa-enhance-box .confirm-header { padding:.65rem; } .kwa-enhance-box .kwa-enhance-actions { padding:.5rem .75rem; } }
+
+/* ===== KWIKKWASH SERVICE RETRY DESIGN ===== */
+#servicesList > .error-message { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 24px 16px; text-align: center; background: rgba(212,175,55,.045); border: 1px solid rgba(212,175,55,.38); border-radius: 14px; color: #e8b944; }
+#servicesList > .error-message > i { color: #e8b944; font-size: 30px; margin-bottom: 10px; }
+#servicesList > .error-message p { color: #e8b944; line-height: 1.5; margin: 8px 0; }
+#servicesList > .error-message p.hint { color: #bdbdbd; font-size: 13px; }
+#servicesList > .error-message .retry-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 120px; min-height: 44px; margin-top: 12px; color: #e8b944; }
+#servicesList > .error-message .retry-btn i { color: inherit; font-size: 15px; margin: 0; }
+
+/* ===== KWIKKWASH SLOT RETRY DESIGN ===== */
+#slotsContainer > .error-message { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 24px 16px; text-align: center; background: rgba(212,175,55,.045); border: 1px solid rgba(212,175,55,.38); border-radius: 14px; color: #e8b944; }
+#slotsContainer > .error-message > i { color: #e8b944; font-size: 30px; margin-bottom: 10px; }
+#slotsContainer > .error-message p { color: #e8b944; line-height: 1.5; margin: 8px 0; }
+#slotsContainer > .error-message p.hint { color: #bdbdbd; font-size: 13px; }
+#slotsContainer > .error-message .retry-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 120px; min-height: 44px; margin-top: 12px; color: #e8b944; }
+#slotsContainer > .error-message .retry-btn i { color: inherit; font-size: 15px; margin: 0; }
+
+/* ===== KWIKKWASH 7 DAY INTRO ===== */
+html .booking-intro:not(.kwa-intro-playing) .booking-intro-card { padding-bottom: clamp(1.2rem, 3vw, 2rem); } html .booking-intro:not(.kwa-intro-playing) .booking-intro-card::after { display: none !important; animation: none !important; } .booking-intro.kwa-intro-playing .booking-intro-fx { animation: kwaIntroLifetime var(--intro-clean-cycle, 20s) linear 1 both; } @keyframes kwaIntroLifetime { from { opacity: 1; } to { opacity: 1; } }/* Launch polish: opt-in upgrades and compact authoritative price breakdown */
+.kwa-booking-addons {margin-top:10px;border-radius:15px;overflow:hidden}
+.kwa-booking-addons>header {padding:10px 11px}
+.kwa-booking-addons>header b {font-size:.84rem;line-height:1.25}
+.kwa-booking-addons>header small {font-size:.68rem}
+.kwa-addon-list {gap:6px;padding:7px}
+.kwa-addon-row {position:relative;grid-template-columns:minmax(0,1fr) auto;gap:9px;min-height:58px;padding:9px 10px;border:1px solid rgba(246,200,76,.15);border-radius:10px;background:rgba(255,255,255,.025)}
+.kwa-addon-row:last-child {border-bottom:1px solid rgba(246,200,76,.15)}
+.kwa-addon-row.is-selected {border-color:rgba(246,200,76,.76);background:rgba(246,200,76,.09);box-shadow:inset 0 0 0 1px rgba(246,200,76,.12)}
+.kwa-addon-row:has(input:focus-visible) {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-addon-copy {gap:3px}
+.kwa-addon-copy strong {font-size:.8rem;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kwa-addon-copy small {font-size:.69rem;color:#c0bba9;display:block;overflow:visible;line-height:1.35;overflow-wrap:anywhere}
+.kwa-addon-action {display:grid;justify-items:end;gap:4px}
+.kwa-addon-action>b {font-size:.8rem;color:#f6c84c;white-space:nowrap}
+.kwa-addon-check,.kwa-addon-row.is-selected .kwa-addon-check {width:auto;min-width:64px;height:25px;padding:3px 7px;transform:none;border-radius:7px;font-size:.68rem;font-weight:750;white-space:nowrap;display:grid;place-items:center}
+.kwa-addon-added {display:none}
+.kwa-addon-row.is-selected .kwa-addon-add,.kwa-gold-offer:has(input:checked) .kwa-addon-add {display:none}
+.kwa-addon-row.is-selected .kwa-addon-added,.kwa-gold-offer:has(input:checked) .kwa-addon-added {display:inline}
+.kwa-gold-offer {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 10px;padding:11px;margin-bottom:8px;border:1px solid rgba(246,200,76,.4);border-radius:13px;background:linear-gradient(135deg,rgba(246,200,76,.16),rgba(255,255,255,.03));cursor:pointer}
+.kwa-gold-offer>input {position:absolute;opacity:0;width:1px;height:1px}
+.kwa-gold-offer:has(input:checked) {border-color:#f6c84c;box-shadow:0 0 0 1px rgba(246,200,76,.25)}
+.kwa-gold-offer:has(input:focus-visible) {outline:2px solid #ffe17c;outline-offset:2px}
+.kwa-gold-offer.is-unavailable {opacity:.65;cursor:not-allowed}
+.kwa-gold-offer.is-unavailable .kwa-gold-offer-check {display:none}
+.kwa-gold-offer-main,.kwa-gold-offer-value {display:grid;gap:2px;min-width:0}
+.kwa-gold-offer-main>small {font-weight:800;color:#f6c84c;font-size:.65rem;letter-spacing:.045em}
+.kwa-gold-offer-main>strong {font-size:clamp(1.2rem,5vw,1.6rem);line-height:1.1;color:#ffe17c;overflow-wrap:anywhere}
+.kwa-gold-offer-main>span,.kwa-gold-offer-value>small {color:#d4c9a7;font-size:.68rem}
+.kwa-gold-offer-value {text-align:right}
+.kwa-gold-offer-value>b {font-size:1.05rem;color:#fff}
+.kwa-gold-offer-check {margin-top:3px;padding:5px 7px;border-radius:7px;border:1px solid rgba(246,200,76,.55);color:#f6c84c;font-size:.7rem;font-weight:800;text-align:center}
+.kwa-gold-offer:has(input:checked) .kwa-gold-offer-check {color:#211a09;background:#f6c84c}
+.kwa-gold-offer-saving {grid-column:1/-1;display:flex;gap:6px;align-items:center;padding-top:6px;border-top:1px solid rgba(246,200,76,.18);font-size:.72rem;line-height:1.35;color:#a6edbc}
+.kwa-price-summary {padding:10px 12px;background:rgba(246,200,76,.055);border:1px solid rgba(246,200,76,.2);border-radius:12px;display:grid;gap:5px}
+.kwa-price-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}
+.kwa-price-heading strong {font-size:.78rem;color:#fff3c7}
+.kwa-price-heading small {font-size:.64rem;color:#b4a982}
+.kwa-price-row {display:flex;align-items:flex-start;justify-content:space-between;gap:9px;font-size:.75rem;color:#d5d2c5;line-height:1.35}
+.kwa-price-row>span {min-width:0;overflow-wrap:anywhere}
+.kwa-price-row>span small {display:block;font-size:.63rem;color:#aaa;margin-top:2px}
+.kwa-price-row>b {color:#fff;font-weight:650;flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kwa-price-row.is-saving>b {color:#9ff1b7}
+.kwa-price-total {display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;margin-top:2px;border-top:1px solid rgba(246,200,76,.32);color:#f6c84c;font-size:.85rem;font-weight:800}
+.kwa-price-total strong {font-size:1.18rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kwa-enhance-price {width:100%;max-height:min(220px,34dvh);overflow:auto;overscroll-behavior:contain}
+.kwa-enhance-price .kwa-price-summary {padding:8px 10px;gap:3px}
+.kwa-enhance-price .kwa-price-row>span small {display:none}
+.kwa-quote-status {margin:0;padding:10px;color:#d3c99f;text-align:center;font-size:.75rem}
+.kwa-quote-status button {color:#ffe17c;background:transparent;border:0;text-decoration:underline;font:inherit;cursor:pointer}
+.kwa-enhance-box .kwa-enhance-actions {gap:6px;padding:8px 12px 10px}
+@media(max-width:360px){.kwa-addon-row {grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:8px}.kwa-gold-offer {padding:9px}.kwa-addon-copy strong {font-size:.75rem}}
+@media(max-height:500px){.kwa-enhance-price {max-height:26dvh}.kwa-enhance-box .kwa-enhance-actions {padding:6px 9px}}
+/* Keep live payable in view while the line items can scroll independently. */
+.kwa-price-lines {display:grid;gap:5px}
+.kwa-enhance-price {max-height:none;overflow:visible}
+.kwa-enhance-price .kwa-price-summary {max-height:min(220px,34dvh);display:flex;flex-direction:column}
+.kwa-enhance-price .kwa-price-lines {min-height:0;overflow:auto;overscroll-behavior:contain;gap:3px}
+.kwa-enhance-price .kwa-price-total,.kwa-enhance-price .kwa-price-heading {flex-shrink:0}
+@media(max-height:500px){.kwa-enhance-price .kwa-price-summary {max-height:30dvh}}
+
+/* R2: stable enhance shell, list scrolls independently, quote never collapses. */
+#bookingConfirmPopup .kwa-enhance-box {height:min(690px,calc(100vh - 24px));height:min(690px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);min-height:0;transition:none}
+.kwa-enhance-box .confirm-header {flex:0 0 auto}
+.kwa-enhance-box .confirm-body {flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain}
+.kwa-enhance-box .kwa-enhance-actions {flex:0 0 auto}
+.kwa-enhance-box .kwa-enhance-price {height:clamp(128px,27vh,184px);height:clamp(128px,27dvh,184px);flex:0 0 auto;min-height:0;position:relative;overflow:hidden}
+.kwa-enhance-box .kwa-enhance-price .kwa-price-summary {height:100%;max-height:none;min-height:0;box-sizing:border-box}
+.kwa-enhance-box .kwa-enhance-price .kwa-price-lines {flex:1 1 0;min-height:0;align-content:start;scrollbar-gutter:stable}
+.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-lines,.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-total {opacity:.55}
+.kwa-enhance-box .kwa-enhance-price[aria-busy="true"] .kwa-price-heading small {color:#ffe17c}
+.kwa-enhance-box .kwa-enhance-price>.kwa-quote-status {height:100%;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(246,200,76,.2);border-radius:12px;background:rgba(246,200,76,.055);box-sizing:border-box}
+.kwa-gold-offer-saving {min-height:29px}
+@media(max-height:500px){.kwa-enhance-box .kwa-enhance-price{height:clamp(88px,27dvh,132px)}.kwa-enhance-box .kwa-enhance-actions{padding:6px 9px}.kwa-enhance-box .confirm-header h3{font-size:.94rem}}
+
+/* R6: clarify one-time Gold purchase and repeat savings. */
+.kwa-gold-offer-promise {grid-column:1/-1;font-size:.88rem;line-height:1.3;font-weight:800;color:#ffe17c}

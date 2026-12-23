@@ -6,6 +6,7 @@ let availableVehicleTypes = [];
 let typingTimer;
 let currentCity = null;
 let currentVehicleType = "";
+let serviceMenuTransitionTimer = null;
 let userLocation = null;
 let selectedMapLat = null;
 let selectedMapLng = null;
@@ -18,13 +19,13 @@ let currentMapCenter = null;
 let mapControlsBound = false;
 let mapFooterCollapseTimer = null;
 let mapFooterAutoCollapseLocked = false;
+let preferenceSaveTimer = null;
 
 let addressMapLockUntil = 0;
 const ADDRESS_MAP_LOCK_MS = 15 * 60 * 1000;
 
 let mapSearchTimer = null;
 let mapSearchLastQuery = "";
-let bookingScrollAnimationId = null;
 
 function stripLeadingPlusCode(address) {
     if (!address) return "";
@@ -53,15 +54,26 @@ const DEFAULT_CITY = "Rampur";
 const DEFAULT_MAP_CENTER = { lat: 28.8029, lng: 79.0250 };
 const SAVED_CITY_KEY = "kwikkwashSelectedCity";
 const SAVED_VEHICLE_TYPE_KEY = "kwikkwashSelectedVehicleType";
-const FIRSTBOOK_CODE = "FIRSTBOOK";
-const FIRSTBOOK_DISCOUNT = 100;
-const firstBookingCheckCache = new Map();
-const firstBookingOfferState = {
-    phone: "",
-    eligible: false,
-    applied: false,
-    popupShown: false
-};
+const HOME_CARE_PREVIEW_VALUE = "home care";
+const MEMBERSHIP_INTENT_KEY = "kwikkwash_membership_intent";
+const pendingRequirementConsents = new Set();
+let checkoutQuote = null; let checkoutUseCoins = true; const checkoutQuoteCoinChoices = new WeakMap();
+let checkoutMembershipTemplate = null;
+let checkoutMembershipEnabled = false;
+let checkoutMembershipInitialized = false;
+let checkoutMembershipCity = "";
+let checkoutAddonSessionId = "";
+let checkoutAddonEligibilityKey = "";
+let checkoutAddonCacheKey = "";
+let checkoutAddonCacheAt = 0;
+let checkoutAddonItems = [];
+let checkoutAddonSelectedIds = new Set();
+let checkoutAddonsExpanded = false;
+window.addEventListener("kwikkwash:membership-intent", () => {
+    checkoutMembershipTemplate = null;
+    checkoutMembershipEnabled = false;
+    checkoutMembershipInitialized = false;
+});
 let lightStyle = [
     { elementType: "geometry", stylers: [{ color: "#f5f5f5" }] },
     { elementType: "labels.icon", stylers: [{ visibility: "off" }] },
@@ -180,19 +192,238 @@ function normalizePhoneNumber(phone) {
     return String(phone || "").replace(/\D/g, "").slice(-10);
 }
 
-function resetFirstBookingOffer() {
-    firstBookingOfferState.phone = "";
-    firstBookingOfferState.eligible = false;
-    firstBookingOfferState.applied = false;
-    firstBookingOfferState.popupShown = false;
-    const popup = document.getElementById("firstbookPopup");
-    if (popup) popup.remove();
+function escapeBookingMarkup(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function normalizedAddressKey(value) {
+    return String(value || "").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function setBookingAddress(address) {
+    const field = document.getElementById("userAddress");
+    if (!field || !address) return;
+    field.value = address.address || "";
+    const lat = Number(address.lat);
+    const lng = Number(address.lng);
+    const hasCoordinates = Number.isFinite(lat) && Number.isFinite(lng);
+    selectedMapLat = hasCoordinates ? lat : null;
+    selectedMapLng = hasCoordinates ? lng : null;
+    window.__selectedMapAddress = address.address || null;
+    window.__selectedMapAddressRaw = address.address || null;
+    window.__selectedMapCoords = hasCoordinates ? { lat, lng } : null;
+}
+
+function renderSavedAddressSuggestions() {
+    const container = document.getElementById("savedAddressSuggestions");
+    if (!container) return;
+    const customer = window.KwikkwashAuth?.getUser?.();
+    if (!customer) {
+        container.innerHTML = "";
+        container.hidden = true;
+        return;
+    }
+
+    const seen = new Set();
+    const addresses = (customer.addresses || []).filter(address => {
+        const key = normalizedAddressKey(address.address);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+    container.hidden = false;
+    container.innerHTML = `
+        <div class="saved-address-head">
+            <span><i class="fas fa-bookmark"></i> Saved addresses</span>
+            <button type="button" id="addSavedAddressBtn"><i class="fas fa-plus"></i> Save new</button>
+        </div>
+        <div class="saved-address-list">
+            ${addresses.map(address => `
+                <article class="saved-address-option" data-address-id="${escapeBookingMarkup(address.address_id)}">
+                    <button type="button" class="saved-address-select" title="Use this address">
+                        <strong>${escapeBookingMarkup(address.label || "Address")}${address.is_default ? `<em>Default</em>` : ""}</strong>
+                        <span>${escapeBookingMarkup(address.address)}</span>
+                    </button>
+                    <div class="saved-address-actions">
+                        <button type="button" data-address-edit aria-label="Edit address" title="Edit"><i class="fas fa-pen"></i></button>
+                        <button type="button" data-address-delete aria-label="Delete address" title="Delete"><i class="fas fa-trash"></i></button>
+                    </div>
+                </article>
+            `).join("") || `<p class="saved-address-empty">No saved address yet. Save one for faster checkout next time.</p>`}
+        </div>
+        <div id="savedAddressEditor" class="saved-address-editor"></div>
+    `;
+
+    container.querySelectorAll(".saved-address-option").forEach(row => {
+        const address = addresses.find(item => item.address_id === row.dataset.addressId);
+        row.querySelector(".saved-address-select")?.addEventListener("click", () => {
+            setBookingAddress(address);
+            container.querySelectorAll(".saved-address-option").forEach(item => item.classList.remove("is-selected"));
+            row.classList.add("is-selected");
+        });
+        row.querySelector("[data-address-edit]")?.addEventListener("click", () => openSavedAddressEditor(address));
+        const deleteButton = row.querySelector("[data-address-delete]");
+        deleteButton?.addEventListener("click", async () => {
+            if (deleteButton.dataset.confirm !== "1") {
+                deleteButton.dataset.confirm = "1";
+                deleteButton.classList.add("is-confirming");
+                deleteButton.innerHTML = `<i class="fas fa-check"></i>`;
+                deleteButton.title = "Tap again to delete";
+                setTimeout(() => {
+                    if (!deleteButton.isConnected) return;
+                    deleteButton.dataset.confirm = "";
+                    deleteButton.classList.remove("is-confirming");
+                    deleteButton.innerHTML = `<i class="fas fa-trash"></i>`;
+                    deleteButton.title = "Delete";
+                }, 3500);
+                return;
+            }
+            deleteButton.disabled = true;
+            try {
+                await window.KwikkwashAuth.deleteAddress(address.address_id);
+                const field = document.getElementById("userAddress");
+                if (normalizedAddressKey(field?.value) === normalizedAddressKey(address.address)) {
+                    field.value = "";
+                    selectedMapLat = null;
+                    selectedMapLng = null;
+                }
+                showToast("Address deleted");
+                renderSavedAddressSuggestions();
+            } catch (error) {
+                showToast(error.message || "Address could not be deleted");
+                deleteButton.disabled = false;
+            }
+        });
+    });
+    document.getElementById("addSavedAddressBtn")?.addEventListener("click", () => openSavedAddressEditor(null));
+}
+
+function openSavedAddressEditor(address) {
+    const editor = document.getElementById("savedAddressEditor");
+    const field = document.getElementById("userAddress");
+    if (!editor || !field) return;
+    const rawLabel = String(address?.label || "Home").trim() || "Home";
+    const selectedType = ["Home", "Work"].includes(rawLabel) ? rawLabel : "Other";
+    const currentBookingAddress = field.value.trim();
+    const initialAddress = address?.address || currentBookingAddress;
+    editor.innerHTML = `
+        <div class="saved-address-editor-card">
+            <div class="saved-address-editor-head">
+                <span class="saved-address-editor-icon"><i class="fas ${address ? "fa-pen" : "fa-location-dot"}"></i></span>
+                <span><strong>${address ? "Edit saved address" : "Save a new address"}</strong><small>${address ? "Update the label or full address below." : "Keep this address ready for faster checkout next time."}</small></span>
+            </div>
+            <div class="saved-address-field-group">
+                <span class="saved-address-field-label">Address type <small>(this is only a label)</small></span>
+                <div class="saved-address-type-options" role="group" aria-label="Address type">
+                    ${["Home", "Work", "Other"].map(type => `
+                        <button type="button" data-saved-address-type="${type}" class="${selectedType === type ? "is-selected" : ""}" aria-pressed="${selectedType === type ? "true" : "false"}">
+                            <i class="fas ${type === "Home" ? "fa-house" : type === "Work" ? "fa-briefcase" : "fa-location-dot"}"></i> ${type}
+                        </button>
+                    `).join("")}
+                </div>
+                <div id="savedAddressCustomLabelWrap" class="saved-address-custom-label ${selectedType === "Other" ? "is-visible" : ""}">
+                    <label for="savedAddressCustomLabel">Label name</label>
+                    <input id="savedAddressCustomLabel" type="text" maxlength="40" value="${escapeBookingMarkup(selectedType === "Other" ? rawLabel : "")}" placeholder="e.g. Parents' house">
+                </div>
+            </div>
+            <div class="saved-address-field-group">
+                <label class="saved-address-field-label" for="savedAddressText">Full address</label>
+                <textarea id="savedAddressText" rows="3" minlength="10" maxlength="1000" placeholder="House/flat, street, landmark, city, PIN code">${escapeBookingMarkup(initialAddress)}</textarea>
+                <small class="saved-address-help">Enter the complete service address - not just Home or Work.</small>
+                ${!address && currentBookingAddress ? `<small class="saved-address-prefill"><i class="fas fa-circle-check"></i> Your current booking address is prefilled. Review it before saving.</small>` : ""}
+            </div>
+            <div class="saved-address-editor-actions">
+                <button type="button" id="cancelSavedAddressBtn">Cancel</button>
+                <button type="button" id="saveSavedAddressBtn"><i class="fas fa-check"></i> ${address ? "Update address" : "Save address"}</button>
+            </div>
+        </div>
+    `;
+    editor.classList.add("is-open");
+    let addressType = selectedType;
+    const customLabelWrap = document.getElementById("savedAddressCustomLabelWrap");
+    editor.querySelectorAll("[data-saved-address-type]").forEach(button => {
+        button.onclick = () => {
+            addressType = button.dataset.savedAddressType;
+            editor.querySelectorAll("[data-saved-address-type]").forEach(item => {
+                const isSelected = item === button;
+                item.classList.toggle("is-selected", isSelected);
+                item.setAttribute("aria-pressed", String(isSelected));
+            });
+            customLabelWrap.classList.toggle("is-visible", addressType === "Other");
+            if (addressType === "Other") document.getElementById("savedAddressCustomLabel").focus();
+        };
+    });
+    setTimeout(() => document.getElementById("savedAddressText")?.focus(), 50);
+    document.getElementById("cancelSavedAddressBtn").onclick = () => {
+        editor.classList.remove("is-open");
+        editor.innerHTML = "";
+    };
+    document.getElementById("saveSavedAddressBtn").onclick = async event => {
+        const button = event.currentTarget;
+        const addressTextInput = document.getElementById("savedAddressText");
+        const addressText = addressTextInput.value.trim();
+        if (addressText.length < 10) {
+            showToast("Please enter your complete address");
+            addressTextInput.focus();
+            return;
+        }
+        const customLabel = document.getElementById("savedAddressCustomLabel").value.trim();
+        const label = addressType === "Other" ? (customLabel || "Other") : addressType;
+        const sourceAddress = address?.address || currentBookingAddress;
+        const sameAsSource = normalizedAddressKey(addressText) === normalizedAddressKey(sourceAddress);
+        const lat = sameAsSource ? (address ? address.lat : selectedMapLat) : null;
+        const lng = sameAsSource ? (address ? address.lng : selectedMapLng) : null;
+        button.disabled = true;
+        try {
+            const savedAddress = await window.KwikkwashAuth.saveAddress({
+                label,
+                address: addressText,
+                lat,
+                lng,
+                is_default: address ? Boolean(address.is_default) : !(window.KwikkwashAuth.getUser()?.addresses || []).length,
+            }, address?.address_id || "");
+            if (savedAddress) setBookingAddress(savedAddress);
+            showToast(address ? "Address updated" : "Address saved");
+            renderSavedAddressSuggestions();
+        } catch (error) {
+            showToast(error.message || "Address could not be saved");
+            button.disabled = false;
+        }
+    };
+}
+
+function resetCheckoutQuote() {
+    checkoutQuote = null;
+}
+
+function resetBookingAddons() {
+    checkoutAddonSessionId = "";
+    checkoutAddonEligibilityKey = "";
+    checkoutAddonCacheKey = "";
+    checkoutAddonCacheAt = 0;
+    checkoutAddonItems = [];
+    checkoutAddonSelectedIds = new Set();
+    checkoutAddonsExpanded = false;
+    checkoutQuote = null;
+}
+
+function syncBookingAddonEligibility(context = getBookingAddonContext()) {
+    if (checkoutAddonEligibilityKey && checkoutAddonEligibilityKey !== context.eligibilityKey) {
+        if (checkoutAddonSelectedIds.size) showToast("Add-ons refreshed for your new city/service.");
+        resetBookingAddons();
+    }
+    return context;
 }
 
 function getPricingBreakdown() {
     const subtotal = selectedServices.reduce((sum, service) => sum + service.price, 0);
     const gst = 0;
-    const discount = firstBookingOfferState.applied ? Math.min(FIRSTBOOK_DISCOUNT, subtotal + gst) : 0;
+    const discount = 0;
     const total = Math.max(subtotal + gst - discount, 0);
 
     return { subtotal, gst, discount, total };
@@ -217,159 +448,76 @@ function renderPricingBreakdown() {
 }
 
 async function checkFirstBookingEligibility(phone) {
-    const normalizedPhone = normalizePhoneNumber(phone);
+    return false;
+}
 
-    if (normalizedPhone.length !== 10) {
-        resetFirstBookingOffer();
-        renderPricingBreakdown();
-        return false;
-    }
-
-    if (firstBookingOfferState.phone === normalizedPhone) {
-        return firstBookingOfferState.eligible;
-    }
-
-    resetFirstBookingOffer();
-    firstBookingOfferState.phone = normalizedPhone;
-
+async function loadCheckoutMembershipChoice() {
+    const cityDropdown = document.getElementById("cityDropdown");
+    const selectedCity = cityDropdown?.value === "Other"
+        ? document.getElementById("otherCityInput")?.value.trim()
+        : cityDropdown?.value;
+    const membershipCity = String(selectedCity || currentCity || "").trim();
+    if (checkoutMembershipInitialized && checkoutMembershipCity.toLowerCase() === membershipCity.toLowerCase()) return checkoutMembershipTemplate;
+    checkoutMembershipInitialized = true;
+    checkoutMembershipCity = membershipCity;
     try {
-        let hasExistingBooking = firstBookingCheckCache.get(normalizedPhone);
-
-        if (typeof hasExistingBooking === "undefined") {
-            const response = await fetch(`${BASE_URL}/kwikkwash/bookings`);
-            if (!response.ok) throw new Error("Failed to check booking history");
-
-            const bookings = await response.json();
-            hasExistingBooking = Array.isArray(bookings) && bookings.some((booking) => {
-                const bookingPhone = normalizePhoneNumber(booking.phone || booking.customer_name || "");
-                return bookingPhone === normalizedPhone;
-            });
-
-            firstBookingCheckCache.set(normalizedPhone, hasExistingBooking);
+        const activePath = membershipCity ? `/membership/active?city=${encodeURIComponent(membershipCity)}` : "/membership/active";
+        const activeResponse = await window.KwikkwashAuth.authFetch(activePath);
+        const activeData = await activeResponse.json().catch(() => ({}));
+        if (activeResponse.ok && activeData.card) {
+            localStorage.removeItem(MEMBERSHIP_INTENT_KEY);
+            checkoutMembershipTemplate = null;
+            checkoutMembershipEnabled = false;
+            return null;
         }
-
-        firstBookingOfferState.eligible = !hasExistingBooking;
-        renderPricingBreakdown();
-
-        if (firstBookingOfferState.eligible && !firstBookingOfferState.popupShown) {
-            showFirstBookingPopup();
-        }
-
-        return firstBookingOfferState.eligible;
+        const availablePath = membershipCity ? `/membership/available?city=${encodeURIComponent(membershipCity)}` : "/membership/available";
+        const availableResponse = await window.KwikkwashAuth.authFetch(availablePath);
+        const availableData = await availableResponse.json().catch(() => ({}));
+        const plans = availableResponse.ok && Array.isArray(availableData.templates) ? availableData.templates : [];
+        const intent = localStorage.getItem(MEMBERSHIP_INTENT_KEY) || "";
+        checkoutMembershipTemplate = plans.find(plan => plan.template_id === intent) || plans[0] || null;
+        checkoutMembershipEnabled = Boolean(checkoutMembershipTemplate && intent && checkoutMembershipTemplate.template_id === intent);
+        return checkoutMembershipTemplate;
     } catch (error) {
-        console.error("First booking check failed:", error);
-        resetFirstBookingOffer();
-        renderPricingBreakdown();
-        return false;
+        console.warn("Membership option could not be loaded", error);
+        checkoutMembershipTemplate = null;
+        checkoutMembershipEnabled = false;
+        checkoutMembershipCity = membershipCity;
+        return null;
     }
 }
 
-function showFirstBookingPopup() {
-    if (document.getElementById("firstbookPopup") || !firstBookingOfferState.eligible || firstBookingOfferState.applied) {
+async function ensureBookingCustomer(phone, deferMembership = false) {
+    if (!window.KwikkwashAuth?.requireBookingIdentity) {
+        showToast("Verification is loading. Please try again.");
+        return null;
+    }
+
+    const customer = await window.KwikkwashAuth.requireBookingIdentity(phone);
+    if (!customer?.phone_verified) return null;
+
+    await flushPendingRequirementConsents();
+
+    const verifiedPhone = normalizePhoneNumber(customer.phone);
+    const phoneField = document.getElementById("userPhone");
+    if (phoneField && verifiedPhone) phoneField.value = verifiedPhone;
+
+    scheduleProfilePreferenceSave();
+    if (!deferMembership) await loadCheckoutMembershipChoice();
+    renderSavedAddressSuggestions();
+    return { customer, verifiedPhone };
+}
+
+async function flushPendingRequirementConsents() {
+    if (!pendingRequirementConsents.size || !window.KwikkwashAuth?.getUser?.() || !window.KwikkwashAuth?.saveRequirementConsents) {
         return;
     }
-
-    firstBookingOfferState.popupShown = true;
-
-    const popup = document.createElement("div");
-    popup.className = "firstbook-popup";
-    popup.id = "firstbookPopup";
-
-    const sprinkles = Array.from({ length: 18 }, (_, index) => {
-        const left = 4 + index * 5.2;
-        const delay = (index % 6) * 0.18;
-        return `<span style="left:${left}%; animation-delay:${delay}s;"></span>`;
-    }).join("");
-
-    popup.innerHTML = `
-        <div class="firstbook-card">
-            <div class="firstbook-sprinkles">${sprinkles}</div>
-            <div class="firstbook-header">
-                <span class="firstbook-badge"><i class="fas fa-star"></i> Welcome Perk</span>
-                <h3 class="firstbook-title">You unlocked Rs 100 off</h3>
-            </div>
-            <div class="firstbook-body">
-                <p class="firstbook-copy">Thank you for choosing kwikkwash to reach your doorstep. Apply your welcome coupon now.</p>
-                <div class="firstbook-coupon">
-                    <div>
-                        <span class="firstbook-code">${FIRSTBOOK_CODE}</span>
-                        <span class="firstbook-offer">OFF Rs 100 on first booking</span>
-                    </div>
-                    <i class="fas fa-gift" style="font-size:1.4rem; color:#ffd96a;"></i>
-                </div>
-            </div>
-            <div class="firstbook-actions">
-                <button type="button" class="firstbook-btn later" id="firstbookLaterBtn">Maybe later</button>
-                <button type="button" class="firstbook-btn apply" id="firstbookApplyBtn">Apply coupon</button>
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(popup);
-
-    popup.querySelector("#firstbookLaterBtn")?.addEventListener("click", () => popup.remove());
-    popup.querySelector("#firstbookApplyBtn")?.addEventListener("click", () => {
-        firstBookingOfferState.applied = true;
-        renderPricingBreakdown();
-        popup.remove();
-        showToast("FIRSTBOOK applied. Rs 100 discount added.");
-    });
-
-    popup.addEventListener("click", (event) => {
-        if (event.target === popup) {
-            popup.remove();
-        }
-    });
-}
-
-function openBooking() {
-    const bookingForm = document.getElementById("booking-form");
-    if (!bookingForm) return;
-
-    const startY = window.scrollY;
-    const targetY = bookingForm.getBoundingClientRect().top + window.scrollY - 24;
-    const distance = targetY - startY;
-    if (Math.abs(distance) < 8) return;
-
-    const duration = Math.min(3000, Math.max(2200, Math.abs(distance) * 1.02));
-    const kickDistance = Math.sign(distance) * Math.min(Math.max(Math.abs(distance) * 0.12, 72), Math.abs(distance));
-    const animationStartY = startY + kickDistance;
-    const animationDistance = targetY - animationStartY;
-    const startTime = performance.now();
-    const rootStyle = document.documentElement.style;
-    const bodyStyle = document.body ? document.body.style : null;
-    const previousRootScrollBehavior = rootStyle.scrollBehavior;
-    const previousBodyScrollBehavior = bodyStyle ? bodyStyle.scrollBehavior : "";
-
-    if (bookingScrollAnimationId) {
-        cancelAnimationFrame(bookingScrollAnimationId);
-        bookingScrollAnimationId = null;
+    try {
+        await window.KwikkwashAuth.saveRequirementConsents(Array.from(pendingRequirementConsents));
+        pendingRequirementConsents.clear();
+    } catch (error) {
+        console.warn("Service confirmation could not be saved to profile:", error);
     }
-
-    rootStyle.scrollBehavior = "auto";
-    if (bodyStyle) bodyStyle.scrollBehavior = "auto";
-
-    window.scrollTo(0, animationStartY);
-
-    const easePremiumScroll = (t) => 1 - Math.pow(1 - t, 2.2);
-
-    const animateScroll = (currentTime) => {
-        const elapsed = currentTime - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = easePremiumScroll(progress);
-
-        window.scrollTo(0, animationStartY + animationDistance * eased);
-
-        if (progress < 1) {
-            bookingScrollAnimationId = requestAnimationFrame(animateScroll);
-        } else {
-            bookingScrollAnimationId = null;
-            rootStyle.scrollBehavior = previousRootScrollBehavior;
-            if (bodyStyle) bodyStyle.scrollBehavior = previousBodyScrollBehavior;
-        }
-    };
-
-    bookingScrollAnimationId = requestAnimationFrame(animateScroll);
 }
 
 function showSlotFullPopup() {
@@ -388,29 +536,60 @@ function showSlotFullPopup() {
     document.body.appendChild(popup);
 }
 
+let bookingCapturePromise = null;
+function loadBookingCaptureLibrary() {
+    if (typeof window.html2canvas === "function") return Promise.resolve(window.html2canvas);
+    if (!bookingCapturePromise) {
+        bookingCapturePromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+            script.async = true;
+            script.onload = () => typeof window.html2canvas === "function" ? resolve(window.html2canvas) : reject(new Error("Capture library unavailable"));
+            script.onerror = () => { script.remove(); reject(new Error("Capture library failed to load")); };
+            document.head.appendChild(script);
+        }).catch(error => { bookingCapturePromise = null; throw error; });
+    }
+    return bookingCapturePromise;
+}
+
 function capturePopup() {
     const popup = document.getElementById("successPopup");
     if (!popup) return;
 
-    html2canvas(popup, {
+    loadBookingCaptureLibrary().then(render => render(popup, {
         scale: 3,
         useCORS: true,
         backgroundColor: "#141414",
         logging: false,
         scrollX: 0,
         scrollY: -window.scrollY
-    }).then(canvas => {
+    })).then(canvas => {
         const link = document.createElement("a");
         link.download = "booking-confirmation.png";
         link.href = canvas.toDataURL("image/png", 1.0);
         link.click();
-    });
+    }).catch(error => { console.error(error); showToast("Could not save confirmation. Please try again."); });
 }
 
+function safeServiceDetailsMarkup(value) {
+    const source = document.createElement("template"); source.innerHTML = String(value ?? "");
+    const output = document.createElement("div");
+    const allowed = new Set(["br","b","strong","i","em","u","s","p","div","span","ul","ol","li","h1","h2","h3","h4","h5","h6","hr","small","sup","sub"]);
+    const blocked = new Set(["script","style","iframe","object","embed","template","noscript"]);
+    function copy(node, target) {
+        if (node.nodeType === 3) { target.appendChild(document.createTextNode(node.textContent)); return; }
+        if (node.nodeType !== 1 || node.namespaceURI !== "http://www.w3.org/1999/xhtml" || blocked.has(node.localName)) return;
+        let parent = target;
+        if (allowed.has(node.localName)) { parent = document.createElement(node.localName); target.appendChild(parent); }
+        for (const child of node.childNodes) copy(child, parent);
+    }
+    for (const child of source.content.childNodes) copy(child, output);
+    return output.innerHTML;
+}
 function showInfoModal(title, content) {
     document.getElementById('infoModalTitle').innerText = title || "Service Details";
     const contentDiv = document.getElementById('infoModalBody');
-    contentDiv.innerHTML = content || "No additional details available";
+    contentDiv.innerHTML = safeServiceDetailsMarkup(content || "No additional details available");
     document.getElementById('infoModal').classList.add('show');
 }
 
@@ -447,6 +626,35 @@ async function getUserLocation() {
     });
 }
 
+async function fetchCheckoutQuote(membershipEnabled = checkoutMembershipEnabled, commit = true, useCoins = checkoutUseCoins) {
+    syncBookingAddonEligibility();
+    const { subtotal, gst } = getPricingBreakdown();
+    const cityDropdown = document.getElementById("cityDropdown");
+    const selectedCity = cityDropdown?.value === "Other"
+        ? document.getElementById("otherCityInput")?.value.trim()
+        : cityDropdown?.value;
+    const response = await window.KwikkwashAuth.authFetch("/checkout/quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            amount: subtotal,
+            gst_amount: gst,
+            service_code: selectedServices.map(service => service.code).join(","),
+            city: selectedCity || currentCity || "",
+            partner_code: selectedServices[0]?.partner_code || "",
+            membership_template_id: membershipEnabled ? checkoutMembershipTemplate?.template_id : null,
+            use_coins: useCoins,
+            addon_ids: Array.from(checkoutAddonSelectedIds),
+        })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not calculate your final bill");
+    }
+    if (data.payable_total === null || data.payable_total === undefined || data.payable_total === "" || !Number.isFinite(Number(data.payable_total)) || Number(data.payable_total) < 0) throw new Error("Invalid checkout quote"); if (!useCoins && (Number(data.wallet_coins_used ?? NaN) !== 0 || Number(data.coin_discount ?? NaN) !== 0)) throw new Error("Coin preference could not be verified"); checkoutQuoteCoinChoices.set(data, useCoins); if (commit) checkoutQuote = data;
+    return data;
+}
+
 function isWithinRange(userLat, userLng, partner) {
     if (!partner.office_lat || !partner.office_lng) return false;
     const officeLat = Number(partner.office_lat);
@@ -464,10 +672,23 @@ function isWithinRange(userLat, userLng, partner) {
     return distance <= serviceRange;
 }
 
+async function fetchPublicApi(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        const data = response.ok ? await response.json() : null;
+        return { ok: response.ok, status: response.status, data };
+    } catch (error) {
+        if (controller.signal.aborted) throw new Error("Connection timed out. Please retry.");
+        if (navigator.onLine === false) throw new Error("You are offline. Please reconnect.");
+        throw error;
+    } finally { clearTimeout(timer); }
+}
 async function fetchAllPartners() {
     try {
-        const res = await fetch(`${BASE_URL}/kwikkwash/partners/all`);
-        allPartners = await res.json();
+        const res = await fetchPublicApi(`${BASE_URL}/kwikkwash/partners/all`);
+        if (!res.ok || !Array.isArray(res.data)) throw new Error("Partners temporarily unavailable"); allPartners = res.data;
         return allPartners;
     } catch (error) {
         console.error("Error fetching partners:", error);
@@ -567,6 +788,7 @@ function setDropdownToCity(city) {
     const dropdown = document.getElementById("cityDropdown");
     if (dropdown) {
         dropdown.value = city;
+        updatePageCityFoldSelection();
     }
 }
 
@@ -581,13 +803,27 @@ function getSavedConfirmedCity() {
     return "";
 }
 
+function scheduleProfilePreferenceSave() {
+    clearTimeout(preferenceSaveTimer);
+    preferenceSaveTimer = setTimeout(async () => {
+        const city = getSavedConfirmedCity();
+        const vehicleType = getSavedVehicleType();
+        if (!city || !vehicleType || !window.KwikkwashAuth?.getUser?.()) return;
+        try {
+            await window.KwikkwashAuth.savePreferences(city, vehicleType);
+        } catch (error) {
+            console.warn("Profile preferences could not be saved:", error);
+        }
+    }, 450);
+}
+
 function saveConfirmedCity(city) {
     if (city && availableCities.includes(city)) {
         localStorage.setItem(SAVED_CITY_KEY, city);
-        return;
+    } else {
+        localStorage.removeItem(SAVED_CITY_KEY);
     }
-
-    localStorage.removeItem(SAVED_CITY_KEY);
+    scheduleProfilePreferenceSave();
 }
 
 function normalizeVehicleType(value) {
@@ -626,10 +862,10 @@ function saveVehicleType(vehicleType) {
     const normalized = normalizeVehicleType(vehicleType);
     if (normalized) {
         localStorage.setItem(SAVED_VEHICLE_TYPE_KEY, normalized);
-        return;
+    } else {
+        localStorage.removeItem(SAVED_VEHICLE_TYPE_KEY);
     }
-
-    localStorage.removeItem(SAVED_VEHICLE_TYPE_KEY);
+    scheduleProfilePreferenceSave();
 }
 
 function getVehicleTypesFromServices(services = []) {
@@ -645,11 +881,651 @@ function getVehicleTypesFromServices(services = []) {
     return Array.from(uniqueTypes).sort((a, b) => a.localeCompare(b));
 }
 
+function resolveProCleanSelection(vehicleTypes = [], preferredValue = "") {
+    const normalizedValue = normalizeVehicleType(preferredValue);
+    if (normalizedValue === HOME_CARE_PREVIEW_VALUE) {
+        return HOME_CARE_PREVIEW_VALUE;
+    }
+
+    return vehicleTypes.includes(normalizedValue) ? normalizedValue : "";
+}
+
+function getPopupServiceGroup(label = "") {
+    if (/\bcars?\b/i.test(label)) return "car";
+    if (/\bhome(?:[\s-]*care)?\b/i.test(label)) return "home";
+    return "other";
+}
+
+function setFoldScrollReadiness(selector, isOpen) {
+    if (!selector) return;
+    if (selector._scrollReadyTimer) clearTimeout(selector._scrollReadyTimer);
+    const panel = selector.querySelector(".service-fold-panel");
+    if (panel && selector._scrollReadyHandler) {
+        panel.removeEventListener("transitionend", selector._scrollReadyHandler);
+    }
+    selector.classList.remove("is-scroll-ready");
+
+    if (isOpen) {
+        const markScrollReady = () => {
+            if (selector.classList.contains("is-menu-open")) {
+                selector.classList.add("is-scroll-ready");
+            }
+        };
+        selector._scrollReadyHandler = event => {
+            if (event.propertyName !== "max-height") return;
+            panel.removeEventListener("transitionend", selector._scrollReadyHandler);
+            markScrollReady();
+        };
+        panel?.addEventListener("transitionend", selector._scrollReadyHandler);
+        selector._scrollReadyTimer = setTimeout(markScrollReady, 1200);
+    }
+}
+
+function setPopupCityFoldOpen(isOpen) {
+    const selector = document.getElementById("locationPopupCityFold");
+    const trigger = document.getElementById("locationPopupCityTrigger");
+    if (!selector || !trigger) return;
+
+    selector.classList.toggle("is-menu-open", isOpen);
+    setFoldScrollReadiness(selector, isOpen);
+    trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    syncPopupActionSparkleTarget();
+}
+
+function updatePopupCityFoldSelection() {
+    const select = document.getElementById("locationPopupCitySelect");
+    const label = document.getElementById("locationPopupCityLabel");
+    if (!select || !label) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    label.textContent = select.value && selectedOption ? selectedOption.textContent.trim() : "Select city";
+
+    document.querySelectorAll("#locationPopupCityPanel .city-fold-option").forEach(option => {
+        const isSelected = option.dataset.value === select.value;
+        option.classList.toggle("is-selected", isSelected);
+        option.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+}
+
+function updateLocationPopupFlowState() {
+    const citySelect = document.getElementById("locationPopupCitySelect");
+    const serviceSelect = document.getElementById("locationPopupVehicleTypeSelect");
+    const cityTrigger = document.getElementById("locationPopupCityTrigger");
+    const serviceTrigger = document.getElementById("locationPopupServiceTrigger");
+    const confirmButton = document.getElementById("confirmCitySelectionBtn");
+    if (!citySelect || !serviceSelect) return;
+
+    const hasCity = Boolean(citySelect.value);
+    const hasService = hasCity && Boolean(serviceSelect.value);
+
+    if (serviceTrigger) {
+        serviceTrigger.disabled = !hasCity;
+        serviceTrigger.setAttribute("aria-disabled", hasCity ? "false" : "true");
+        if (!hasCity) setPopupServiceFoldOpen(false);
+    }
+    if (confirmButton) confirmButton.disabled = !hasService;
+
+    syncPopupActionSparkleTarget();
+
+    const cityStep = document.querySelector('[data-progress-step="city"]');
+    const serviceStep = document.querySelector('[data-progress-step="service"]');
+    const continueStep = document.querySelector('[data-progress-step="continue"]');
+
+    cityStep?.classList.toggle("is-active", !hasCity);
+    cityStep?.classList.toggle("is-complete", hasCity);
+    serviceStep?.classList.toggle("is-active", hasCity && !hasService);
+    serviceStep?.classList.toggle("is-complete", hasService);
+    serviceStep?.classList.toggle("is-locked", !hasCity);
+    continueStep?.classList.toggle("is-active", hasService);
+    continueStep?.classList.toggle("is-locked", !hasService);
+}
+
+function syncPopupActionSparkleTarget() {
+    const citySelect = document.getElementById("locationPopupCitySelect");
+    const serviceSelect = document.getElementById("locationPopupVehicleTypeSelect");
+    const citySelector = document.getElementById("locationPopupCityFold");
+    const serviceSelector = document.getElementById("locationPopupServiceFold");
+    const cityTrigger = document.getElementById("locationPopupCityTrigger");
+    const serviceTrigger = document.getElementById("locationPopupServiceTrigger");
+    const cityPanel = document.getElementById("locationPopupCityPanel");
+    const servicePanel = document.getElementById("locationPopupServicePanel");
+    const confirmButton = document.getElementById("confirmCitySelectionBtn");
+    if (!citySelect || !serviceSelect) return;
+
+    [cityTrigger, serviceTrigger, cityPanel, servicePanel, confirmButton]
+        .forEach(control => control?.classList.remove("is-next-action"));
+
+    const hasCity = Boolean(citySelect.value);
+    const hasService = hasCity && Boolean(serviceSelect.value);
+    let target = confirmButton;
+
+    if (!hasCity) {
+        target = citySelector?.classList.contains("is-menu-open") ? cityPanel : cityTrigger;
+    } else if (!hasService) {
+        target = serviceSelector?.classList.contains("is-menu-open") ? servicePanel : serviceTrigger;
+    }
+
+    target?.classList.add("is-next-action");
+}
+
+function renderPopupCityFoldMenu() {
+    const select = document.getElementById("locationPopupCitySelect");
+    const panel = document.getElementById("locationPopupCityPanel");
+    if (!select || !panel) return;
+
+    panel.replaceChildren();
+    Array.from(select.options).forEach(nativeOption => {
+        if (!nativeOption.value) return;
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "service-fold-option city-fold-option";
+        option.dataset.value = nativeOption.value;
+        option.setAttribute("role", "option");
+
+        const label = document.createElement("span");
+        label.textContent = (nativeOption.textContent || "").trim();
+        const check = document.createElement("span");
+        check.className = "service-fold-option-check";
+        check.setAttribute("aria-hidden", "true");
+        check.innerHTML = '<i class="fas fa-check"></i>';
+        option.append(label, check);
+        panel.appendChild(option);
+    });
+
+    updatePopupCityFoldSelection();
+}
+
+function initPopupCityFoldMenu() {
+    const selector = document.getElementById("locationPopupCityFold");
+    const trigger = document.getElementById("locationPopupCityTrigger");
+    const panel = document.getElementById("locationPopupCityPanel");
+    const select = document.getElementById("locationPopupCitySelect");
+    if (!selector || !trigger || !panel || !select || selector.dataset.ready === "true") return;
+
+    selector.dataset.ready = "true";
+    trigger.addEventListener("click", () => {
+        setPopupServiceFoldOpen(false);
+        setPopupCityFoldOpen(!selector.classList.contains("is-menu-open"));
+    });
+
+    panel.addEventListener("click", event => {
+        const option = event.target.closest(".city-fold-option");
+        if (!option) return;
+        select.value = option.dataset.value;
+        updatePopupCityFoldSelection();
+        setPopupCityFoldOpen(false);
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        updateLocationPopupFlowState();
+    });
+
+    document.addEventListener("click", event => {
+        if (!selector.contains(event.target)) setPopupCityFoldOpen(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setPopupCityFoldOpen(false);
+    });
+
+    renderPopupCityFoldMenu();
+    updateLocationPopupFlowState();
+}
+
+function setPopupServiceFoldOpen(isOpen) {
+    const selector = document.getElementById("locationPopupServiceFold");
+    const trigger = document.getElementById("locationPopupServiceTrigger");
+    if (!selector || !trigger || (isOpen && trigger.disabled)) return;
+
+    selector.classList.toggle("is-menu-open", isOpen);
+    setFoldScrollReadiness(selector, isOpen);
+    trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    syncPopupActionSparkleTarget();
+}
+
+function setPopupServiceGroupOpen(groupKey) {
+    document.querySelectorAll("#locationPopupServicePanel .service-fold-group").forEach(group => {
+        const isOpen = group.dataset.group === groupKey;
+        group.classList.toggle("is-open", isOpen);
+        group.querySelector(".service-fold-group-trigger")?.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+}
+
+function updatePopupServiceFoldSelection() {
+    const select = document.getElementById("locationPopupVehicleTypeSelect");
+    const label = document.getElementById("locationPopupServiceLabel");
+    const selector = document.getElementById("locationPopupServiceFold");
+    if (!select || !label || !selector) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    const selectedLabel = select.value && selectedOption ? selectedOption.textContent.trim() : "ProClean service for?";
+    label.textContent = selectedLabel;
+    selector.classList.toggle("has-selection", Boolean(select.value));
+
+    document.querySelectorAll("#locationPopupServicePanel .service-fold-option").forEach(option => {
+        const isSelected = option.dataset.value === select.value;
+        option.classList.toggle("is-selected", isSelected);
+        option.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+
+    document.querySelectorAll("#locationPopupServicePanel .service-fold-group[data-direct-value]").forEach(group => {
+        group.classList.toggle("is-selected", group.dataset.directValue === select.value);
+    });
+}
+
+function selectPopupServiceFoldValue(value) {
+    const select = document.getElementById("locationPopupVehicleTypeSelect");
+    if (!select) return;
+
+    select.value = value;
+    select.classList.toggle("vehicle-type-prompt", !select.value);
+    updatePopupServiceFoldSelection();
+    updateLocationPopupFlowState();
+    setPopupServiceFoldOpen(false);
+
+    const errorText = document.getElementById("locationPopupError");
+    if (errorText) errorText.style.display = "none";
+}
+
+function renderPopupServiceFoldMenu() {
+    const select = document.getElementById("locationPopupVehicleTypeSelect");
+    const panel = document.getElementById("locationPopupServicePanel");
+    if (!select || !panel) return;
+
+    const groups = { car: [], home: [], other: [] };
+    Array.from(select.options).forEach(option => {
+        if (!option.value) return;
+        groups[getPopupServiceGroup(option.textContent || "")].push({
+            value: option.value,
+            label: (option.textContent || "").trim()
+        });
+    });
+
+    panel.replaceChildren();
+    const groupMeta = {
+        car: { title: "Car Care", icon: "fa-car-side" },
+        home: { title: "Home Care", icon: "fa-house" }
+    };
+    const selectedGroup = select.value ? getPopupServiceGroup(select.options[select.selectedIndex]?.textContent || "") : "";
+    const firstFoldGroup = selectedGroup !== "other" && groups[selectedGroup]?.length > 1
+        ? selectedGroup
+        : (!select.value ? (["car", "home"].find(key => groups[key].length > 1) || "") : "");
+
+    ["car", "home"].forEach(groupKey => {
+        if (!groups[groupKey].length) return;
+        const meta = groupMeta[groupKey];
+        const group = document.createElement("section");
+        group.className = "service-fold-group";
+        group.dataset.group = groupKey;
+        const isDirectSelection = groups[groupKey].length === 1;
+        if (isDirectSelection) {
+            group.dataset.directValue = groups[groupKey][0].value;
+            group.classList.add("is-direct");
+        }
+
+        const groupTrigger = document.createElement("button");
+        groupTrigger.type = "button";
+        groupTrigger.className = "service-fold-group-trigger";
+        if (!isDirectSelection) groupTrigger.setAttribute("aria-expanded", "false");
+        groupTrigger.innerHTML = `
+            <span class="service-fold-group-icon" aria-hidden="true"><i class="fas ${meta.icon}"></i></span>
+            <span class="service-fold-group-copy">
+                <strong>${meta.title}</strong>
+            </span>
+            ${isDirectSelection
+                ? '<span class="service-fold-direct-mark" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>'
+                : '<span class="service-fold-chevron" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>'}`;
+
+        const optionsWrap = document.createElement("div");
+        optionsWrap.className = "service-fold-options-wrap";
+        const options = document.createElement("div");
+        options.className = "service-fold-options";
+        optionsWrap.appendChild(options);
+
+        groups[groupKey].forEach(item => options.appendChild(createPopupServiceFoldOption(item)));
+        group.appendChild(groupTrigger);
+        if (!isDirectSelection) group.appendChild(optionsWrap);
+        panel.appendChild(group);
+    });
+
+    if (groups.other.length) {
+        const other = document.createElement("div");
+        other.className = "service-fold-other";
+        const title = document.createElement("div");
+        title.className = "service-fold-other-title";
+        title.textContent = "Other Services";
+        const options = document.createElement("div");
+        options.className = "service-fold-options";
+        groups.other.forEach(item => options.appendChild(createPopupServiceFoldOption(item)));
+        other.append(title, options);
+        panel.appendChild(other);
+    }
+
+    setPopupServiceGroupOpen(firstFoldGroup);
+    updatePopupServiceFoldSelection();
+}
+
+function createPopupServiceFoldOption(item) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "service-fold-option";
+    option.dataset.value = item.value;
+    option.setAttribute("role", "option");
+
+    const label = document.createElement("span");
+    label.textContent = item.label;
+    const check = document.createElement("span");
+    check.className = "service-fold-option-check";
+    check.setAttribute("aria-hidden", "true");
+    check.innerHTML = '<i class="fas fa-check"></i>';
+    option.append(label, check);
+    return option;
+}
+
+function initPopupServiceFoldMenu() {
+    const selector = document.getElementById("locationPopupServiceFold");
+    const trigger = document.getElementById("locationPopupServiceTrigger");
+    const panel = document.getElementById("locationPopupServicePanel");
+    const select = document.getElementById("locationPopupVehicleTypeSelect");
+    if (!selector || !trigger || !panel || !select || selector.dataset.ready === "true") return;
+
+    selector.dataset.ready = "true";
+    trigger.addEventListener("click", () => {
+        setPopupCityFoldOpen(false);
+        setPopupServiceFoldOpen(!selector.classList.contains("is-menu-open"));
+    });
+
+    panel.addEventListener("click", event => {
+        const groupTrigger = event.target.closest(".service-fold-group-trigger");
+        if (groupTrigger) {
+            const group = groupTrigger.closest(".service-fold-group");
+            if (group.dataset.directValue) {
+                selectPopupServiceFoldValue(group.dataset.directValue);
+                return;
+            }
+            const shouldOpen = !group.classList.contains("is-open");
+            setPopupServiceGroupOpen(shouldOpen ? group.dataset.group : "");
+            return;
+        }
+
+        const option = event.target.closest(".service-fold-option");
+        if (!option) return;
+        selectPopupServiceFoldValue(option.dataset.value);
+    });
+
+    document.addEventListener("click", event => {
+        if (!selector.contains(event.target)) setPopupServiceFoldOpen(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setPopupServiceFoldOpen(false);
+    });
+
+    renderPopupServiceFoldMenu();
+}
+
+function syncPageFilterSparkleTarget() {
+    const citySelector = document.getElementById("pageCityFold");
+    const serviceSelector = document.getElementById("pageServiceFold");
+    const cityTrigger = document.getElementById("pageCityTrigger");
+    const serviceTrigger = document.getElementById("pageServiceTrigger");
+    const cityPanel = document.getElementById("pageCityPanel");
+    const servicePanel = document.getElementById("pageServicePanel");
+    [cityTrigger, serviceTrigger, cityPanel, servicePanel]
+        .forEach(control => control?.classList.remove("is-next-action"));
+
+    let target = null;
+    if (citySelector?.classList.contains("is-menu-open")) {
+        target = cityPanel;
+    } else if (serviceSelector?.classList.contains("is-menu-open")) {
+        target = servicePanel;
+    }
+    target?.classList.add("is-next-action");
+}
+
+function syncPageFilterExpandedState() {
+    const hasOpenFilter = Boolean(document.querySelector(".city-topbar .page-fold-selector.is-menu-open"));
+    document.body.classList.toggle("page-filter-open", hasOpenFilter);
+}
+
+function setPageCityFoldOpen(isOpen) {
+    const selector = document.getElementById("pageCityFold");
+    const trigger = document.getElementById("pageCityTrigger");
+    if (!selector || !trigger) return;
+
+    if (isOpen) {
+        const serviceSelector = document.getElementById("pageServiceFold");
+        const serviceTrigger = document.getElementById("pageServiceTrigger");
+        serviceSelector?.classList.remove("is-menu-open", "is-scroll-ready");
+        serviceTrigger?.setAttribute("aria-expanded", "false");
+    }
+    selector.classList.toggle("is-menu-open", isOpen);
+    setFoldScrollReadiness(selector, isOpen);
+    trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    syncPageFilterSparkleTarget();
+    syncPageFilterExpandedState();
+}
+
+function setPageServiceFoldOpen(isOpen) {
+    const selector = document.getElementById("pageServiceFold");
+    const trigger = document.getElementById("pageServiceTrigger");
+    if (!selector || !trigger || (isOpen && trigger.disabled)) return;
+
+    if (isOpen) {
+        const citySelector = document.getElementById("pageCityFold");
+        const cityTrigger = document.getElementById("pageCityTrigger");
+        citySelector?.classList.remove("is-menu-open", "is-scroll-ready");
+        cityTrigger?.setAttribute("aria-expanded", "false");
+    }
+    selector.classList.toggle("is-menu-open", isOpen);
+    setFoldScrollReadiness(selector, isOpen);
+    trigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    syncPageFilterSparkleTarget();
+    syncPageFilterExpandedState();
+}
+
+function updatePageCityFoldSelection() {
+    const select = document.getElementById("cityDropdown");
+    const label = document.getElementById("pageCityLabel");
+    if (!select || !label) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    label.textContent = select.value && selectedOption ? selectedOption.textContent.trim() : "Select city";
+    document.querySelectorAll("#pageCityPanel .city-fold-option").forEach(option => {
+        const isSelected = option.dataset.value === select.value;
+        option.classList.toggle("is-selected", isSelected);
+        option.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+
+    const serviceTrigger = document.getElementById("pageServiceTrigger");
+    if (serviceTrigger) serviceTrigger.disabled = !select.value;
+    syncPageFilterSparkleTarget();
+}
+
+function renderPageCityFoldMenu() {
+    const select = document.getElementById("cityDropdown");
+    const panel = document.getElementById("pageCityPanel");
+    if (!select || !panel) return;
+
+    panel.replaceChildren();
+    Array.from(select.options).forEach(nativeOption => {
+        if (!nativeOption.value) return;
+        const option = createPopupServiceFoldOption({
+            value: nativeOption.value,
+            label: (nativeOption.textContent || "").trim()
+        });
+        option.classList.add("city-fold-option");
+        panel.appendChild(option);
+    });
+    updatePageCityFoldSelection();
+}
+
+function setPageServiceGroupOpen(groupKey) {
+    document.querySelectorAll("#pageServicePanel .service-fold-group").forEach(group => {
+        const isOpen = group.dataset.group === groupKey;
+        group.classList.toggle("is-open", isOpen);
+        group.querySelector(".service-fold-group-trigger")?.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+}
+
+function updatePageServiceFoldSelection() {
+    const select = document.getElementById("vehicleTypeDropdown");
+    const label = document.getElementById("pageServiceLabel");
+    const selector = document.getElementById("pageServiceFold");
+    if (!select || !label || !selector) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    label.textContent = select.value && selectedOption ? selectedOption.textContent.trim() : "ProClean service for?";
+    selector.classList.toggle("has-selection", Boolean(select.value));
+    document.querySelectorAll("#pageServicePanel .service-fold-option").forEach(option => {
+        const isSelected = option.dataset.value === select.value;
+        option.classList.toggle("is-selected", isSelected);
+        option.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+    document.querySelectorAll("#pageServicePanel .service-fold-group[data-direct-value]").forEach(group => {
+        group.classList.toggle("is-selected", group.dataset.directValue === select.value);
+    });
+}
+
+function renderPageServiceFoldMenu() {
+    const select = document.getElementById("vehicleTypeDropdown");
+    const panel = document.getElementById("pageServicePanel");
+    if (!select || !panel) return;
+
+    const groups = { car: [], home: [], other: [] };
+    Array.from(select.options).forEach(option => {
+        if (!option.value) return;
+        groups[getPopupServiceGroup(option.textContent || "")].push({
+            value: option.value,
+            label: (option.textContent || "").trim()
+        });
+    });
+
+    panel.replaceChildren();
+    const groupMeta = {
+        car: { title: "Car Care", icon: "fa-car-side" },
+        home: { title: "Home Care", icon: "fa-house" }
+    };
+    const selectedGroup = select.value ? getPopupServiceGroup(select.options[select.selectedIndex]?.textContent || "") : "";
+    const firstFoldGroup = selectedGroup !== "other" && groups[selectedGroup]?.length > 1
+        ? selectedGroup
+        : (!select.value ? (["car", "home"].find(key => groups[key].length > 1) || "") : "");
+
+    ["car", "home"].forEach(groupKey => {
+        if (!groups[groupKey].length) return;
+        const meta = groupMeta[groupKey];
+        const group = document.createElement("section");
+        group.className = "service-fold-group";
+        group.dataset.group = groupKey;
+        const isDirectSelection = groups[groupKey].length === 1;
+        if (isDirectSelection) {
+            group.dataset.directValue = groups[groupKey][0].value;
+            group.classList.add("is-direct");
+        }
+
+        const groupTrigger = document.createElement("button");
+        groupTrigger.type = "button";
+        groupTrigger.className = "service-fold-group-trigger";
+        if (!isDirectSelection) groupTrigger.setAttribute("aria-expanded", "false");
+        groupTrigger.innerHTML = `
+            <span class="service-fold-group-icon" aria-hidden="true"><i class="fas ${meta.icon}"></i></span>
+            <span class="service-fold-group-copy"><strong>${meta.title}</strong></span>
+            ${isDirectSelection
+                ? '<span class="service-fold-direct-mark" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>'
+                : '<span class="service-fold-chevron" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>'}`;
+
+        const optionsWrap = document.createElement("div");
+        optionsWrap.className = "service-fold-options-wrap";
+        const options = document.createElement("div");
+        options.className = "service-fold-options";
+        groups[groupKey].forEach(item => options.appendChild(createPopupServiceFoldOption(item)));
+        optionsWrap.appendChild(options);
+        group.appendChild(groupTrigger);
+        if (!isDirectSelection) group.appendChild(optionsWrap);
+        panel.appendChild(group);
+    });
+
+    if (groups.other.length) {
+        const other = document.createElement("div");
+        other.className = "service-fold-other";
+        other.innerHTML = '<div class="service-fold-other-title">Other Services</div>';
+        const options = document.createElement("div");
+        options.className = "service-fold-options";
+        groups.other.forEach(item => options.appendChild(createPopupServiceFoldOption(item)));
+        other.appendChild(options);
+        panel.appendChild(other);
+    }
+
+    setPageServiceGroupOpen(firstFoldGroup);
+    updatePageServiceFoldSelection();
+}
+
+function selectPageServiceFoldValue(value) {
+    const select = document.getElementById("vehicleTypeDropdown");
+    if (!select) return;
+    select.value = value;
+    updatePageServiceFoldSelection();
+    setPageServiceFoldOpen(false);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function initPageFoldMenus() {
+    const citySelector = document.getElementById("pageCityFold");
+    const cityTrigger = document.getElementById("pageCityTrigger");
+    const cityPanel = document.getElementById("pageCityPanel");
+    const citySelect = document.getElementById("cityDropdown");
+    const serviceSelector = document.getElementById("pageServiceFold");
+    const serviceTrigger = document.getElementById("pageServiceTrigger");
+    const servicePanel = document.getElementById("pageServicePanel");
+    if (!citySelector || !cityTrigger || !cityPanel || !citySelect ||
+        !serviceSelector || !serviceTrigger || !servicePanel || citySelector.dataset.ready === "true") return;
+
+    citySelector.dataset.ready = "true";
+    serviceSelector.dataset.ready = "true";
+    cityTrigger.addEventListener("click", () => setPageCityFoldOpen(!citySelector.classList.contains("is-menu-open")));
+    serviceTrigger.addEventListener("click", () => setPageServiceFoldOpen(!serviceSelector.classList.contains("is-menu-open")));
+
+    cityPanel.addEventListener("click", event => {
+        const option = event.target.closest(".city-fold-option");
+        if (!option) return;
+        citySelect.value = option.dataset.value;
+        updatePageCityFoldSelection();
+        setPageCityFoldOpen(false);
+        citySelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    servicePanel.addEventListener("click", event => {
+        const groupTrigger = event.target.closest(".service-fold-group-trigger");
+        if (groupTrigger) {
+            const group = groupTrigger.closest(".service-fold-group");
+            if (group.dataset.directValue) {
+                selectPageServiceFoldValue(group.dataset.directValue);
+            } else {
+                setPageServiceGroupOpen(group.classList.contains("is-open") ? "" : group.dataset.group);
+            }
+            return;
+        }
+        const option = event.target.closest(".service-fold-option");
+        if (option) selectPageServiceFoldValue(option.dataset.value);
+    });
+
+    document.addEventListener("click", event => {
+        if (!citySelector.contains(event.target)) setPageCityFoldOpen(false);
+        if (!serviceSelector.contains(event.target)) setPageServiceFoldOpen(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        setPageCityFoldOpen(false);
+        setPageServiceFoldOpen(false);
+    });
+
+    renderPageCityFoldMenu();
+    renderPageServiceFoldMenu();
+}
+
 function populateVehicleTypeOptions(vehicleTypes = [], selectedValue = "") {
     availableVehicleTypes = [...vehicleTypes];
     const normalizedSelected = normalizeVehicleType(selectedValue);
-    const optionsMarkup = [`<option value="">Select vehicle type</option>`]
+    const availableSelections = [...vehicleTypes, HOME_CARE_PREVIEW_VALUE];
+    const optionsMarkup = [`<option value="">Select ProClean service</option>`]
         .concat(vehicleTypes.map(type => `<option value="${type}">${formatVehicleTypeLabel(type)}</option>`))
+        .concat(`<option value="${HOME_CARE_PREVIEW_VALUE}">Home Care</option>`)
         .join("");
 
     const dropdown = document.getElementById("vehicleTypeDropdown");
@@ -657,18 +1533,21 @@ function populateVehicleTypeOptions(vehicleTypes = [], selectedValue = "") {
 
     if (dropdown) {
         dropdown.innerHTML = optionsMarkup;
-        dropdown.disabled = vehicleTypes.length === 0;
+        dropdown.disabled = false;
         dropdown.style.display = "block";
-        dropdown.value = vehicleTypes.includes(normalizedSelected) ? normalizedSelected : "";
-        dropdown.classList.toggle("vehicle-type-prompt", vehicleTypes.length > 0 && !dropdown.value);
+        dropdown.value = availableSelections.includes(normalizedSelected) ? normalizedSelected : "";
+        dropdown.classList.toggle("vehicle-type-prompt", !dropdown.value);
+        renderPageServiceFoldMenu();
     }
 
     if (popupDropdown) {
         popupDropdown.innerHTML = optionsMarkup;
-        popupDropdown.disabled = vehicleTypes.length === 0;
+        popupDropdown.disabled = false;
         popupDropdown.style.display = "block";
-        popupDropdown.value = vehicleTypes.includes(normalizedSelected) ? normalizedSelected : "";
-        popupDropdown.classList.toggle("vehicle-type-prompt", vehicleTypes.length > 0 && !popupDropdown.value);
+        popupDropdown.value = availableSelections.includes(normalizedSelected) ? normalizedSelected : "";
+        popupDropdown.classList.toggle("vehicle-type-prompt", !popupDropdown.value);
+        renderPopupServiceFoldMenu();
+        updateLocationPopupFlowState();
     }
 }
 
@@ -681,11 +1560,14 @@ function syncVehicleTypeSelection(vehicleType, { persist = true } = {}) {
     if (dropdown) {
         dropdown.value = currentVehicleType;
         dropdown.classList.toggle("vehicle-type-prompt", !currentVehicleType && dropdown.style.display !== "none");
+        updatePageServiceFoldSelection();
     }
 
     if (popupDropdown) {
         popupDropdown.value = currentVehicleType;
         popupDropdown.classList.toggle("vehicle-type-prompt", !currentVehicleType && popupDropdown.style.display !== "none");
+        updatePopupServiceFoldSelection();
+        updateLocationPopupFlowState();
     }
 
     if (persist) {
@@ -734,6 +1616,12 @@ function showServiceRequirementsPopup(serviceName, requirements = []) {
         existingPopup.remove();
     }
 
+    const savedConsents = new Set(
+        [...(window.KwikkwashAuth?.getUser?.()?.service_requirement_consents || []), ...pendingRequirementConsents]
+            .map(item => String(item || "").replace(/\s+/g, " ").trim().toLowerCase())
+            .filter(Boolean)
+    );
+
     return new Promise((resolve) => {
         const popup = document.createElement("div");
         popup.id = "serviceRequirementsPopup";
@@ -749,7 +1637,7 @@ function showServiceRequirementsPopup(serviceName, requirements = []) {
                     <div class="requirement-checklist">
                         ${requirements.map((requirement, index) => `
                             <label class="requirement-item" for="requirementCheck${index}">
-                                <input type="checkbox" id="requirementCheck${index}" data-requirement="${requirement}">
+                                <input type="checkbox" id="requirementCheck${index}" data-requirement="${requirement}" ${savedConsents.has(String(requirement).replace(/\s+/g, " ").trim().toLowerCase()) ? "checked" : ""}>
                                 <span>${requirement}</span>
                             </label>
                         `).join("")}
@@ -782,8 +1670,14 @@ function showServiceRequirementsPopup(serviceName, requirements = []) {
 
         checkboxes.forEach(input => input.addEventListener("change", updateConfirmState));
         cancelBtn.addEventListener("click", () => cleanup(false));
-        confirmBtn.addEventListener("click", () => {
+        confirmBtn.addEventListener("click", async () => {
             if (!confirmBtn.disabled) {
+                const confirmedRequirements = checkboxes.map(input => input.dataset.requirement).filter(Boolean);
+                confirmedRequirements.forEach(requirement => pendingRequirementConsents.add(requirement));
+                if (window.KwikkwashAuth?.getUser?.() && window.KwikkwashAuth?.saveRequirementConsents) {
+                    confirmBtn.disabled = true;
+                    await flushPendingRequirementConsents();
+                }
                 cleanup(true);
             }
         });
@@ -808,7 +1702,7 @@ async function resolveVehicleTypesForCity(city, preferredVehicleType = "") {
     const services = await fetchServices(city);
     const vehicleTypes = getVehicleTypesFromServices(services);
     const nextVehicleType = normalizeVehicleType(preferredVehicleType || currentVehicleType || getSavedVehicleType());
-    const resolvedVehicleType = vehicleTypes.includes(nextVehicleType) ? nextVehicleType : "";
+    const resolvedVehicleType = resolveProCleanSelection(vehicleTypes, nextVehicleType);
 
     populateVehicleTypeOptions(vehicleTypes, resolvedVehicleType);
     syncVehicleTypeSelection(resolvedVehicleType, { persist: false });
@@ -823,21 +1717,245 @@ function showCityEntryPrompt(message = "Enter your city to see available service
     container.innerHTML = `
         <div class="empty-state">
             <i class="fas fa-city"></i>
-            <p>${message}</p>
+            <p>${escapeBookingMarkup(message)}</p>
         </div>
     `;
 }
 
-function showVehicleTypePrompt(message = "Select a vehicle type to see available services") {
+function showVehicleTypePrompt(message = "Select a ProClean service to continue") {
     const container = document.getElementById("servicesList");
     if (!container) return;
 
     container.innerHTML = `
         <div class="empty-state">
-            <i class="fas fa-car-side"></i>
+            <i class="fas fa-sparkles"></i>
             <p>${message}</p>
         </div>
     `;
+}
+
+function showPremiumServicesLoader(message = "Curating services for you") {
+    const container = document.getElementById("servicesList");
+    if (!container) return;
+
+    container.innerHTML = `
+        <div class="premium-services-loader" role="status" aria-live="polite">
+            <div class="premium-loader-heading">
+                <span class="premium-loader-mark"><i class="fas fa-sparkles" aria-hidden="true"></i></span>
+                <div>
+                    <strong>${message}</strong>
+                    <small>Matching the best ProClean options</small>
+                </div>
+            </div>
+            <div class="premium-skeleton-grid" aria-hidden="true">
+                ${Array.from({ length: 3 }, (_, index) => `
+                    <div class="premium-skeleton-card" style="--skeleton-delay:${index * 110}ms">
+                        <span class="premium-skeleton-icon"></span>
+                        <span class="premium-skeleton-line line-wide"></span>
+                        <span class="premium-skeleton-line line-short"></span>
+                    </div>
+                `).join("")}
+            </div>
+        </div>
+    `;
+}
+
+let serviceSparkleRepeatTimer = null;
+let serviceSparkleCleanupTimer = null;
+let hasRunInitialServiceSparkle = false;
+let serviceSparkleGeneration = 0;
+
+const SERVICE_SPARKLE_STAGGER_MS = 85;
+const SERVICE_SPARKLE_ROUND_MS = 2150;
+const SERVICE_SPARKLE_TRAIL_DELAY_MS = 335;
+const SERVICE_SPARKLE_INITIAL_START_MS = 1100;
+const SERVICE_SPARKLE_REFLECTION_DELAY_MS = 4750;
+const SERVICE_SPARKLE_REFLECTION_DURATION_MS = 900;
+const SERVICE_SPARKLE_REPEAT_GAP_MS = 3000;
+const SERVICE_SPARKLE_CLEANUP_BUFFER_MS = 120;
+
+function stopServiceSparkleRepeater() {
+    serviceSparkleGeneration += 1;
+
+    if (serviceSparkleRepeatTimer) {
+        clearTimeout(serviceSparkleRepeatTimer);
+        serviceSparkleRepeatTimer = null;
+    }
+
+    if (serviceSparkleCleanupTimer) {
+        clearTimeout(serviceSparkleCleanupTimer);
+        serviceSparkleCleanupTimer = null;
+    }
+
+    document.querySelectorAll(
+        ".service-card-sparkle-rollout, .service-card-sparkle-initial, .service-card-sparkle-repeat"
+    ).forEach(card => {
+        card.classList.remove(
+            "service-card-sparkle-rollout",
+            "service-card-sparkle-initial",
+            "service-card-sparkle-repeat"
+        );
+    });
+}
+
+function serviceSparkleCardsMatch(container, cards) {
+    const currentCards = Array.from(container.querySelectorAll(".service-card"));
+    return currentCards.length === cards.length && currentCards.every((card, index) => card === cards[index]);
+}
+
+function runServiceSparkleCycle(
+    container,
+    { initial = false, generation = serviceSparkleGeneration } = {}
+) {
+    const cards = Array.from(container.querySelectorAll(".service-card"));
+    if (!cards.length) return null;
+
+    cards.forEach((card, index) => {
+        if (!card.style.getPropertyValue("--reveal-delay")) {
+            card.style.setProperty("--reveal-delay", `${index * SERVICE_SPARKLE_STAGGER_MS}ms`);
+        }
+        card.classList.remove(
+            "service-card-sparkle-rollout",
+            "service-card-sparkle-initial",
+            "service-card-sparkle-repeat"
+        );
+    });
+
+    void container.offsetWidth;
+    cards.forEach(card => {
+        card.classList.add("service-card-sparkle-rollout");
+        card.classList.add(initial ? "service-card-sparkle-initial" : "service-card-sparkle-repeat");
+    });
+
+    if (serviceSparkleCleanupTimer) {
+        clearTimeout(serviceSparkleCleanupTimer);
+    }
+
+    const lastStagger = Math.max(0, cards.length - 1) * SERVICE_SPARKLE_STAGGER_MS;
+    const visualDuration = lastStagger + (initial
+        ? SERVICE_SPARKLE_INITIAL_START_MS
+            + SERVICE_SPARKLE_REFLECTION_DELAY_MS
+            + SERVICE_SPARKLE_REFLECTION_DURATION_MS
+        : SERVICE_SPARKLE_ROUND_MS + SERVICE_SPARKLE_TRAIL_DELAY_MS);
+
+    serviceSparkleCleanupTimer = setTimeout(() => {
+        if (generation === serviceSparkleGeneration && serviceSparkleCardsMatch(container, cards)) {
+            cards.forEach(card => {
+                card.classList.remove(
+                    "service-card-sparkle-rollout",
+                    "service-card-sparkle-initial",
+                    "service-card-sparkle-repeat"
+                );
+            });
+        }
+        serviceSparkleCleanupTimer = null;
+    }, visualDuration + SERVICE_SPARKLE_CLEANUP_BUFFER_MS);
+
+    return { cards, generation, visualDuration };
+}
+
+/* ===== KWIKKWASH ADAPTIVE PERFORMANCE ENGINE ===== */
+function getKwikkwashPerformanceTier() {
+    const memory = Number(navigator.deviceMemory) || 0;
+    const cores = Number(navigator.hardwareConcurrency) || 0;
+    if ((memory > 0 && memory <= 2) || (cores > 0 && cores <= 2)) return "performance";
+    if ((memory > 0 && memory <= 4) || (cores > 0 && cores <= 4)) return "balanced";
+    return "premium";
+}
+function getKwikkwashSparkleGap() {
+    const tier = getKwikkwashPerformanceTier();
+    if (tier === "performance") return 10000;
+    if (tier === "balanced") return 6000;
+    return SERVICE_SPARKLE_REPEAT_GAP_MS;
+}
+document.documentElement.dataset.kwaPerformance = getKwikkwashPerformanceTier();
+
+function scheduleServiceSparkleRepeat(container, cycle) {
+    serviceSparkleRepeatTimer = setTimeout(() => {
+        serviceSparkleRepeatTimer = null;
+
+        if (
+            cycle.generation !== serviceSparkleGeneration
+            || !container.isConnected
+            || !serviceSparkleCardsMatch(container, cycle.cards)
+        ) {
+            return;
+        }
+
+        const bounds = container.getBoundingClientRect();
+        if (document.hidden || document.documentElement.classList.contains("kwa-scroll-active") || bounds.bottom <= 0 || bounds.top >= window.innerHeight || bounds.height === 0) {
+            scheduleServiceSparkleRepeat(container, cycle);
+            return;
+        }
+        const nextCycle = runServiceSparkleCycle(container, { generation: cycle.generation });
+        if (!nextCycle) return;
+
+        scheduleServiceSparkleRepeat(container, nextCycle);
+    }, cycle.visualDuration + getKwikkwashSparkleGap());
+}
+
+function revealRenderedServiceCards() {
+    const container = document.getElementById("servicesList");
+    if (!container) return;
+
+    stopServiceSparkleRepeater();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    container.querySelectorAll(".service-card").forEach((card, index) => {
+        const revealDelay = index * SERVICE_SPARKLE_STAGGER_MS;
+        card.style.setProperty("--reveal-delay", `${revealDelay}ms`);
+        card.classList.add("service-card-premium-reveal");
+
+        setTimeout(() => {
+            card.classList.remove("service-card-premium-reveal");
+        }, 1100 + revealDelay);
+    });
+
+    const isInitialCycle = !hasRunInitialServiceSparkle;
+    const cycle = runServiceSparkleCycle(container, {
+        initial: isInitialCycle,
+        generation: serviceSparkleGeneration
+    });
+    if (!cycle) return;
+
+    if (isInitialCycle) hasRunInitialServiceSparkle = true;
+    scheduleServiceSparkleRepeat(container, cycle);
+}
+
+function getCleaningSparkleRolloutMarkup() {
+    return `
+        <span class="cleaning-sparkle-rollout" aria-hidden="true">
+            <span class="kwa-orbit-border"></span>
+            <span class="orbit-clean-star star-main"></span>
+            <span class="orbit-clean-star star-trail-one"></span>
+            <span class="orbit-clean-star star-trail-two"></span>
+            <span class="corner-clean-spark spark-top-right"></span>
+            <span class="corner-clean-spark spark-bottom-right"></span>
+            <span class="corner-clean-spark spark-bottom-left"></span>
+            <span class="corner-clean-spark spark-top-left"></span>
+        </span>
+    `;
+}
+
+function renderServicesWithPremiumTransition(services = []) {
+    stopServiceSparkleRepeater();
+
+    if (serviceMenuTransitionTimer) {
+        clearTimeout(serviceMenuTransitionTimer);
+    }
+
+    clearTransientBookingUi();
+    showPremiumServicesLoader(
+        currentVehicleType === HOME_CARE_PREVIEW_VALUE
+            ? "Opening the Home Care collection"
+            : "Curating services for your vehicle"
+    );
+
+    serviceMenuTransitionTimer = setTimeout(() => {
+        serviceMenuTransitionTimer = null;
+        renderServices(services);
+        revealRenderedServiceCards();
+    }, 220);
 }
 
 function clearTransientBookingUi() {
@@ -868,10 +1986,31 @@ function revealAppAfterLocationReady() {
 function moveCitySelectorToTopBar() {
     const topBar = document.getElementById("cityTopBar");
     const citySection = document.querySelector(".services-panel .city-section");
+    const accountSlot = document.getElementById("kwaProductAccountSlot");
     if (!topBar || !citySection) return;
 
-    topBar.appendChild(citySection);
+    let layout = topBar.querySelector(".city-topbar-layout");
+    if (!layout) {
+        layout = document.createElement("div");
+        layout.className = "city-topbar-layout";
+        topBar.appendChild(layout);
+    }
+    if (accountSlot) layout.appendChild(accountSlot);
+    layout.appendChild(citySection);
     document.body.classList.add("city-topbar-mounted");
+
+    const syncTopBarSpace = () => {
+        const occupiedHeight = Math.ceil(topBar.getBoundingClientRect().bottom);
+        document.documentElement.style.setProperty("--city-topbar-height", `${occupiedHeight}px`);
+    };
+
+    window.__cityTopBarResizeObserver?.disconnect();
+    if (typeof ResizeObserver === "function") {
+        window.__cityTopBarResizeObserver = new ResizeObserver(syncTopBarSpace);
+        window.__cityTopBarResizeObserver.observe(layout);
+    }
+    window.addEventListener("resize", syncTopBarSpace, { passive: true });
+    requestAnimationFrame(syncTopBarSpace);
 }
 
 async function applyFallbackToOther(prefill = "") {
@@ -972,6 +2111,14 @@ function extractCityFromAddressComponents(addressComponents = []) {
 }
 
 async function waitForGoogleMapsReady(timeoutMs = 4000) {
+    if (typeof window.kwikkwashLoadGoogleMaps === "function") {
+        const ready = await window.kwikkwashLoadGoogleMaps();
+        if (ready) {
+            googleMapsReady = true;
+            window.googleMapsReady = true;
+        }
+        return ready;
+    }
     if (googleMapsReady && window.google?.maps) return true;
 
     const start = Date.now();
@@ -1019,7 +2166,12 @@ async function showLocationPermissionPopup() {
 
         if (citySelect) {
             citySelect.value = savedCity || "";
+            updatePopupCityFoldSelection();
+            updateLocationPopupFlowState();
             citySelect.onchange = () => {
+                updatePopupCityFoldSelection();
+                syncVehicleTypeSelection("", { persist: false });
+                updateLocationPopupFlowState();
                 const isOther = citySelect.value === "Other";
                 if (otherCityInput) {
                     otherCityInput.style.display = isOther ? "block" : "none";
@@ -1033,7 +2185,7 @@ async function showLocationPermissionPopup() {
                 }
 
                 if (isOther) {
-                    resolveVehicleTypesForCity(DEFAULT_CITY, savedVehicleType).catch(error => {
+                    resolveVehicleTypesForCity(DEFAULT_CITY, "").catch(error => {
                         console.error("Error resolving default vehicle types:", error);
                         populateVehicleTypeOptions([], "");
                         syncVehicleTypeSelection("", { persist: false });
@@ -1047,7 +2199,7 @@ async function showLocationPermissionPopup() {
                     return;
                 }
 
-                resolveVehicleTypesForCity(citySelect.value, savedVehicleType).catch(error => {
+                resolveVehicleTypesForCity(citySelect.value, "").catch(error => {
                     console.error("Error resolving vehicle types:", error);
                     populateVehicleTypeOptions([], "");
                     syncVehicleTypeSelection("", { persist: false });
@@ -1089,7 +2241,7 @@ async function showLocationPermissionPopup() {
 
                 if (!selectedVehicleType) {
                     if (errorText) {
-                        errorText.textContent = "Please select a vehicle type to continue.";
+                        errorText.textContent = "Please select a ProClean service to continue.";
                         errorText.style.display = "block";
                     }
                     return;
@@ -1105,7 +2257,7 @@ async function showLocationPermissionPopup() {
 
             if (!selectedVehicleType) {
                 if (errorText) {
-                    errorText.textContent = "Please select a vehicle type to continue.";
+                    errorText.textContent = "Please select a ProClean service to continue.";
                     errorText.style.display = "block";
                 }
                 return;
@@ -1150,32 +2302,35 @@ function detectCity(location) {
     return partner?.city || null;
 }
 
+function showServicesRetry(retry) {
+    window.__currentCityServices = []; clearSelectedServices(); clearTransientBookingUi(); checkoutQuote = null;
+    const nextBtn = document.getElementById("nextBtn"); if (nextBtn) nextBtn.style.display = "none";
+    const container = document.getElementById("servicesList"); if (!container) return;
+    container.innerHTML = `<div class="error-message"><i class="fas fa-exclamation-circle"></i><p>Unable to load services</p><p class="hint">${navigator.onLine === false ? "You are offline. Please reconnect." : "Please check your connection and try again."}</p><button type="button" class="retry-btn"><i class="fas fa-sync-alt"></i> Retry</button></div>`;
+    container.querySelector(".retry-btn").addEventListener("click", event => { event.currentTarget.disabled = true; retry(); });
+}
 async function loadServicesFromDefault() {
     try {
         currentCity = DEFAULT_CITY;
         console.log("Loading default services for:", currentCity);
-        
-        const container = document.getElementById("servicesList");
-        container.innerHTML = `
-            <div class="loading-container">
-                <div class="loading-spinner"></div>
-                <div class="loading-text">
-                    <i class="fas fa-clock"></i>
-                    Loading services...
-                </div>
-            </div>
-        `;
+        const loaderStartedAt = performance.now();
+        showPremiumServicesLoader("Preparing services in your city");
         
         const activeServices = await fetchServices(DEFAULT_CITY);
+        const remainingLoaderTime = Math.max(0, 180 - (performance.now() - loaderStartedAt));
+        if (remainingLoaderTime) {
+            await new Promise(resolve => setTimeout(resolve, remainingLoaderTime));
+        }
         const vehicleTypes = getVehicleTypesFromServices(activeServices);
         const preferredVehicleType = normalizeVehicleType(currentVehicleType || getSavedVehicleType());
-        const resolvedVehicleType = vehicleTypes.includes(preferredVehicleType) ? preferredVehicleType : "";
+        const resolvedVehicleType = resolveProCleanSelection(vehicleTypes, preferredVehicleType);
         console.log("Default services received:", activeServices.length);
         window.__currentCityServices = activeServices;
         populateVehicleTypeOptions(vehicleTypes, resolvedVehicleType);
         syncVehicleTypeSelection(resolvedVehicleType);
         if (resolvedVehicleType) {
             renderServices(activeServices);
+            revealRenderedServiceCards();
         } else {
             showVehicleTypePrompt();
         }
@@ -1186,20 +2341,27 @@ async function loadServicesFromDefault() {
         document.getElementById("slotsContainer").innerHTML = '';
         window.__slotData = null;
     } catch (error) {
-        console.error("Error loading default services:", error);
-        document.getElementById("servicesList").innerHTML = `
-            <div class="error-message">
-                <i class="fas fa-exclamation-circle"></i>
-                <p>Error loading services. Please try again.</p>
-                <button onclick="loadServicesFromDefault()" class="retry-btn">
-                    <i class="fas fa-sync-alt"></i> Retry
-                </button>
-            </div>
-        `;
+        console.error("Error loading default services:", error); if (currentCity === DEFAULT_CITY) showServicesRetry(() => loadServicesFromDefault());
     }
 }
 
-async function fetchServices(city) {
+/* ===== KWIKKWASH API REQUEST DEDUPLICATION ===== */
+const kwaPendingServiceRequests = new Map();
+
+function fetchServices(city) {
+    if (!city) return Promise.resolve([]);
+    const key = String(city);
+    if (kwaPendingServiceRequests.has(key)) {
+        return kwaPendingServiceRequests.get(key);
+    }
+    const request = fetchServicesInternal(city).finally(() => {
+        kwaPendingServiceRequests.delete(key);
+    });
+    kwaPendingServiceRequests.set(key, request);
+    return request;
+}
+
+async function fetchServicesInternal(city) {
     if (!city) return [];
     try {
         const allowDefaultFallback = city === "Other" || String(city).startsWith("Other,");
@@ -1209,21 +2371,8 @@ async function fetchServices(city) {
         const actualCity = resolveKnownCityName(requestedCity) || requestedCity;
         console.log("Fetching services for:", actualCity, "currentCity:", currentCity);
             
-        const resPartners = await fetch(`${BASE_URL}/kwikkwash/partners/city/${encodeURIComponent(actualCity)}`);
-        let partners = [];
-
-        if (!resPartners.ok) {
-            console.warn("Partners API failed, trying cached partner data");
-            partners = getPartnersForCity(actualCity);
-        } else {
-            partners = await resPartners.json();
-        }
-
-        if (!Array.isArray(partners) || partners.length === 0) {
-            partners = getPartnersForCity(actualCity);
-        }
-
-        if (!Array.isArray(partners) || partners.length === 0) {
+        const resPartners = await fetchPublicApi(`${BASE_URL}/kwikkwash/partners/city/${encodeURIComponent(actualCity)}`);
+        let partners = resPartners.ok && Array.isArray(resPartners.data) ? resPartners.data : null; if (allowDefaultFallback && (!partners || !partners.length)) partners = getPartnersForCity(actualCity); if (!Array.isArray(partners) || (!partners.length && !resPartners.ok)) throw new Error("Partners temporarily unavailable"); if (!Array.isArray(partners) || partners.length === 0) {
             if (allowDefaultFallback && actualCity !== DEFAULT_CITY) {
                 console.warn("No partners found, retrying with default city");
                 return fetchServices(DEFAULT_CITY);
@@ -1233,18 +2382,24 @@ async function fetchServices(city) {
 
         let servicesMap = {};
 
-        for (let p of partners) {
-            const res = await fetch(`${BASE_URL}/kwikkwash/partner-services?partner_code=${p.partner_code}`);
-            if (!res.ok) continue;
-
-            const services = await res.json();
+        const partnerResults = [];
+        const PARTNER_BATCH_SIZE = 4;
+        for (let offset = 0; offset < partners.length; offset += PARTNER_BATCH_SIZE) {
+            const batch = await Promise.all(partners.slice(offset, offset + PARTNER_BATCH_SIZE).map(async p => {
+                const res = await fetchPublicApi(`${BASE_URL}/kwikkwash/partner-services?partner_code=${encodeURIComponent(p.partner_code)}`);
+                if (!res.ok || !Array.isArray(res.data)) throw new Error("Services temporarily unavailable"); return { p, services: res.data };
+            }));
+            partnerResults.push(...batch);
+        }
+        for (const { p, services } of partnerResults) {
             for (let s of services) {
                 if (s.active === 1) {
                     servicesMap[s.service_code] = {
                         price: s.price,
                         units: s.units,
                         short_details: s.short_details,
-                        long_details: s.long_details
+                        long_details: s.long_details,
+                        partner_code: p.partner_code
                     };
                 }
             }
@@ -1255,7 +2410,8 @@ async function fetchServices(city) {
             price: data.price,
             units: data.units,
             short_details: data.short_details,
-            long_details: data.long_details
+            long_details: data.long_details,
+            partner_code: data.partner_code
         }));
 
         if (services.length === 0) {
@@ -1267,18 +2423,7 @@ async function fetchServices(city) {
         }
 
         return services;
-    } catch (error) {
-        console.error("Error fetching services:", error);
-        const allowDefaultFallback = city === "Other" || String(city).startsWith("Other,");
-        const requestedCity = city === "Other"
-            ? (currentCity || "Rampur")
-            : (city.startsWith("Other,") ? city.split(",")[1] : city);
-        const actualCity = resolveKnownCityName(requestedCity) || requestedCity;
-        if (allowDefaultFallback && actualCity !== DEFAULT_CITY) {
-            return fetchServices(DEFAULT_CITY);
-        }
-        return [];
-    }
+    } catch (error) { const isOther = city === "Other" || String(city).startsWith("Other,"); const requestedCity = city === "Other" ? (currentCity || DEFAULT_CITY) : (isOther ? city.split(",")[1] : city); const actualCity = resolveKnownCityName(requestedCity) || requestedCity; if (isOther && actualCity !== DEFAULT_CITY) return fetchServices(DEFAULT_CITY); console.warn("Services temporarily unavailable"); throw error; }
 }
 
 function renderServices(services) {
@@ -1286,6 +2431,13 @@ function renderServices(services) {
     container.innerHTML = "";
     selectedServices = [];
     updateTotal();
+    updateServiceCount();
+
+    if (currentVehicleType === HOME_CARE_PREVIEW_VALUE) {
+        renderHomeCarePreview();
+        return;
+    }
+
     const filteredServices = filterServicesByVehicleType(services);
     const sortedServices = [...filteredServices].sort((a, b) => {
         const priceDiff = (Number(a.price) || 0) - (Number(b.price) || 0);
@@ -1306,7 +2458,7 @@ function renderServices(services) {
     }
 
     sortedServices.forEach(service => {
-        const div = document.createElement("div");
+        const div = document.createElement("article");
         div.className = `service-card`;
         div.setAttribute('data-code', service.service_code);
         div.setAttribute('data-requirements', JSON.stringify(extractServiceRequirements(service.long_details)));
@@ -1314,11 +2466,7 @@ function renderServices(services) {
         const timeInHours = service.units ? (service.units * 10 / 60).toFixed(1) : 0;
 
         // Escape long_details for data attribute
-        const escapedLongDetails = service.long_details 
-            ? service.long_details
-                .replace(/"/g, '&quot;')
-                .replace(/\n/g, '<br>')
-            : '';
+        const escapedLongDetails = escapeBookingMarkup(String(service.long_details || "").replace(/\r?\n/g, "<br>"));
 
         div.innerHTML = `
             <div class="service-card-inner">
@@ -1329,8 +2477,8 @@ function renderServices(services) {
                     </div>
                     
                     <div>
-                        <div class="service-name">${service.service_code.replace(/_/g, ' ')}</div>
-                        <div class="service-price">&#8377;${service.price}</div>
+                        <h3 class="service-name">${escapeBookingMarkup(service.service_code.replace(/_/g, ' '))}</h3>
+                        <div class="service-price">&#8377;${escapeBookingMarkup(service.price)}</div>
                         
                         ${service.units ? `
                             <div class="service-duration">
@@ -1342,25 +2490,28 @@ function renderServices(services) {
                     
                     <input type="checkbox" 
                         class="service-checkbox-input" 
-                        data-code="${service.service_code}" 
-                        data-price="${service.price}"
-                        data-units="${service.units || ''}"
+                        data-code="${escapeBookingMarkup(service.service_code)}" 
+                        data-price="${escapeBookingMarkup(service.price)}"
+                        data-units="${escapeBookingMarkup(service.units || '')}"
+                        data-partner-code="${escapeBookingMarkup(service.partner_code || '')}"
                         style="display: none;">
                 </div>
                 
                 <div class="service-card-back">
                     <div class="service-back-content">
-                        <div class="service-back-title">${service.service_code.replace(/_/g, ' ')}</div>
+                        <div class="service-back-title">${escapeBookingMarkup(service.service_code.replace(/_/g, ' '))}</div>
                         <div class="service-back-text">
-                            ${service.short_details || 'Premium quality service'}
+                            ${safeServiceDetailsMarkup(service.short_details || "Premium quality service")}
                         </div>
                     </div>
                 </div>
             </div>
+
+            ${getCleaningSparkleRolloutMarkup()}
             
             ${service.long_details ? `
                 <button class="info-btn" 
-                 data-title="${service.service_code}"
+                 data-title="${escapeBookingMarkup(service.service_code)}"
                  data-content="${escapedLongDetails}">
                     <i class="fa-solid fa-circle-info"></i>
                  </button>
@@ -1394,6 +2545,8 @@ function renderServices(services) {
 
     updateServiceCount();
 }
+
+function renderHomeCarePreview() { const container = document.getElementById("servicesList"); container.innerHTML = `<article style="grid-column:1/-1;width:100%;box-sizing:border-box;padding:2rem 1.2rem;text-align:center;border:1px solid rgba(212,175,55,.4);border-radius:20px;background:var(--bg-card,#171717);color:var(--text-primary,#fff)"><div style="font-size:3.5rem;color:#e8b944;margin:.3rem 0 1rem"><i class="fas fa-house" aria-hidden="true"></i> <i class="fas fa-sparkles" style="font-size:1.2rem" aria-hidden="true"></i></div><div style="font-size:.75rem;letter-spacing:.15em;font-weight:700;color:#e8b944">KWIKKWASH HOME CARE</div><h2 style="font-size:clamp(1.5rem,5vw,2rem);color:#e8b944;margin:.8rem 0">Something Fresh Is Coming!</h2><p style="line-height:1.7;margin:.8rem auto;max-width:440px">We&apos;re working hard to bring our premium Home Care services right to your doorstep.</p><p style="color:#e8b944;font-weight:600;margin:1.1rem 0">A cleaner home. A happier you.</p><button type="button" id="kwaHomeCareNotify" style="width:min(100%,300px);min-height:48px;border:0;border-radius:12px;background:#e8b944;color:#171717;font-weight:700;font-size:1rem;cursor:pointer"><i class="fas fa-bell" aria-hidden="true"></i> Notify Me</button><p id="kwaHomeCareNotifyStatus" aria-live="polite" style="font-size:.8rem;line-height:1.5;opacity:.8;margin:.8rem 0 0">Be the first to know when we launch. Enable launch news and booking, wallet and membership alerts on this device.</p></article>`; updateServiceCount(); const button = container.querySelector("#kwaHomeCareNotify"); const status = container.querySelector("#kwaHomeCareNotifyStatus"); button.addEventListener("click", async () => { if(button.disabled) return; const auth = window.KwikkwashAuth; if(!auth?.enableNotifications || !auth?.requireBookingIdentity){showToast("Verification is loading. Please try again.");return;} button.disabled=true; button.style.background="#555555"; button.style.color="#ffffff"; button.style.cursor="not-allowed"; button.innerHTML=`<i class="fas fa-circle-notch fa-spin"></i> Please wait...`; let enabled=false; let nextLabel="Notify Me"; try { let user=auth.getUser?.(); if(!user?.phone_verified || !user?.phone){user=await auth.requireBookingIdentity("");if(!user?.phone_verified || !user?.phone || !button.isConnected)return;if(window.Notification?.permission==="default"){nextLabel="Enable Notifications";status.textContent="Mobile verified. Tap Enable Notifications to finish.";return;}} if(!button.isConnected)return;const result=await auth.enableNotifications();if(!button.isConnected)return;enabled=result?.mode==="enabled";if(enabled){button.style.background="#256b49";button.innerHTML=`<i class="fas fa-check-circle"></i> Notifications Enabled`;status.textContent="You are all set! Alerts are enabled on this device.";}else{status.textContent=result?.mode==="blocked"?"Allow notifications in your browser site settings, then try again.":result?.message||"Could not enable notifications. Please retry.";}}catch(error){if(button.isConnected)status.textContent="Could not enable notifications. Please try again.";}finally{if(button.isConnected&&!enabled){button.disabled=false;button.style.background="#e8b944";button.style.color="#171717";button.style.cursor="pointer";button.innerHTML=`<i class="fas fa-bell"></i> ${nextLabel}`;}} }); }
 
 async function selectSingleService(card, checkbox) {
     if (!card || !checkbox) return;
@@ -1441,12 +2594,14 @@ function handleServiceSelection(e) {
     const code = e.target.dataset.code;
     const price = parseFloat(e.target.dataset.price);
     const units = e.target.dataset.units;
+    const partnerCode = e.target.dataset.partnerCode || "";
 
     if (e.target.checked) {
         selectedServices = [{
             code, 
             price,
-            units: units ? parseInt(units) : null
+            units: units ? parseInt(units) : null,
+            partner_code: partnerCode
         }];
 
         document.querySelector(`.service-card[data-code="${code}"]`)?.classList.add('selected');
@@ -1487,14 +2642,17 @@ function updateServiceCount() {
     if (countEl) {
         countEl.textContent = `${selectedServices.length} selected`;
     }
+    document.body.classList.toggle("has-selected-service", selectedServices.length > 0);
 }
 
 function updateTotal() {
+    checkoutQuote = null;
     renderPricingBreakdown();
 }
 
 function clearSelectedServices() {
     selectedServices = [];
+    resetBookingAddons();
     document.querySelectorAll(".service-checkbox-input").forEach(cb => {
         cb.checked = false;
     });
@@ -1507,29 +2665,33 @@ function clearSelectedServices() {
 
 async function loadServicesForCity(city) {
     currentCity = city;
-    const container = document.getElementById("servicesList");
-    container.innerHTML = `
-        <div class="loading-container">
-            <div class="loading-spinner"></div>
-            <div class="loading-text">
-                <i class="fas fa-clock"></i>
-                Loading premium services...
-            </div>
-        </div>
-    `;
+    if (serviceMenuTransitionTimer) {
+        clearTimeout(serviceMenuTransitionTimer);
+        serviceMenuTransitionTimer = null;
+    }
+    const loaderStartedAt = performance.now();
+    showPremiumServicesLoader("Preparing services in your city");
     
-    const services = await fetchServices(city);
+    let services; try { services = await fetchServices(city); } catch (error) { if (currentCity === city) showServicesRetry(() => loadServicesForCity(city)); return; } if (currentCity !== city) return;
+    const remainingLoaderTime = Math.max(0, 180 - (performance.now() - loaderStartedAt));
+    if (remainingLoaderTime) {
+        await new Promise(resolve => setTimeout(resolve, remainingLoaderTime));
+    }
     const vehicleTypes = getVehicleTypesFromServices(services);
     const preferredVehicleType = normalizeVehicleType(currentVehicleType || getSavedVehicleType());
-    const resolvedVehicleType = vehicleTypes.includes(preferredVehicleType) ? preferredVehicleType : "";
+    const resolvedVehicleType = resolveProCleanSelection(vehicleTypes, preferredVehicleType);
 
     window.__currentCityServices = services;
     populateVehicleTypeOptions(vehicleTypes, resolvedVehicleType);
     syncVehicleTypeSelection(resolvedVehicleType, { persist: false });
-    if (!services.length) {
+    if (resolvedVehicleType === HOME_CARE_PREVIEW_VALUE) {
+        renderServices(services);
+        revealRenderedServiceCards();
+    } else if (!services.length) {
         showCityEntryPrompt(`Services coming soon in ${city}`);
     } else if (resolvedVehicleType) {
         renderServices(services);
+        revealRenderedServiceCards();
     } else {
         showVehicleTypePrompt();
     }
@@ -1545,7 +2707,7 @@ async function loadServicesForCity(city) {
 async function loadSlotsForCity(city) {
     if (!city || selectedServices.length === 0) return;
     
-    const slotsContainer = document.getElementById("slotsContainer");
+    const slotsContainer = document.getElementById("slotsContainer"); if (!slotsContainer) return; const requestId = Symbol(); slotsContainer.kwaRequestId = requestId; const requestCity = currentCity; window.__slotData = null; window.__selectedSlot = null; checkoutQuote = null; const userForm = document.getElementById("userFormContainer"); if (userForm) userForm.style.display = "none";
     
     slotsContainer.innerHTML = `
         <div class="loading-container">
@@ -1562,11 +2724,11 @@ async function loadSlotsForCity(city) {
             ? (currentCity || "Rampur")
             : (city.startsWith("Other,") ? city.split(",")[1] : city);
         
-        const res = await fetch(`${BASE_URL}/kwikkwash/slots?city=${encodeURIComponent(actualCity)}`);
+        const res = await fetchPublicApi(`${BASE_URL}/kwikkwash/slots?city=${encodeURIComponent(actualCity)}`);
         
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         
-        const slotData = await res.json();
+        if (slotsContainer.kwaRequestId !== requestId || currentCity !== requestCity || !selectedServices.length) return; const slotData = res.data; if (!slotData || (!Array.isArray(slotData.today) && !Array.isArray(slotData.tomorrow))) throw new Error("Invalid slot response");
         
         if (!slotData || (!slotData.today?.length && !slotData.tomorrow?.length)) {
             slotsContainer.innerHTML = `
@@ -1585,16 +2747,16 @@ async function loadSlotsForCity(city) {
         if (slotsSection) slotsSection.style.display = 'block';
 
     } catch (error) {
-        console.error("Error loading slots:", error);
+        if (slotsContainer.kwaRequestId !== requestId || currentCity !== requestCity || !selectedServices.length) return; console.warn("Slots temporarily unavailable");
         slotsContainer.innerHTML = `
             <div class="error-message">
                 <i class="fas fa-exclamation-circle"></i>
-                <p>Failed to load slots. Please try again.</p>
-                <button onclick="loadSlotsForCity('${city}')" class="retry-btn">
+                <p>${navigator.onLine === false ? "You are offline. Please reconnect." : "Unable to load slots. Please try again."}</p>
+                <button type="button" class="retry-btn">
                     <i class="fas fa-sync-alt"></i> Retry
                 </button>
             </div>
-        `;
+        `; slotsContainer.querySelector(".retry-btn")?.addEventListener("click", event => { event.currentTarget.disabled = true; loadSlotsForCity(city); });
     }
 }
 
@@ -1674,22 +2836,22 @@ function renderSlotCards(slots, dayType) {
         const isFull = (slot.fill_percent ?? 0) >= 100 || 
                       slot.status?.toLowerCase() === 'full' || 
                       slot.manual_hold === 1;
-        const fillPercentage = slot.fill_percent || 0;
+        const fillPercentage = Math.max(0, Math.min(100, Number(slot.fill_percent) || 0));
         
         return `
             <div class="slot-card ${isFull ? 'unavailable' : 'available'}" 
-                data-slot-id="${slot.id}"
-                data-slot-start="${formatTime(slot.start_time)}"
-                data-slot-end="${formatTime(slot.end_time)}"
-                data-day="${dayType}"
+                data-slot-id="${escapeBookingMarkup(slot.id)}"
+                data-slot-start="${escapeBookingMarkup(formatTime(slot.start_time))}"
+                data-slot-end="${escapeBookingMarkup(formatTime(slot.end_time))}"
+                data-day="${escapeBookingMarkup(dayType)}"
                 data-disabled="${isFull ? 'true' : 'false'}"
                 onclick="selectSlot(this)">
                 
                 <div class="slot-check">&#10003;</div>
                 <div class="slot-label">Arrival Window</div>
-                <div class="slot-time">${formatTime(slot.start_time)}</div>
+                <div class="slot-time">${escapeBookingMarkup(formatTime(slot.start_time))}</div>
                 <div class="slot-to-text">to</div>
-                <div class="slot-range">${formatTime(slot.end_time)}</div>
+                <div class="slot-range">${escapeBookingMarkup(formatTime(slot.end_time))}</div>
                 
                 <div class="slot-fill">
                     <div class="slot-fill-bar" style="width: ${fillPercentage}%;"></div>
@@ -1810,10 +2972,11 @@ function showUserFormOnPage() {
                     <i class="fas fa-map-marker-alt"></i> Complete Address
                 </label>
                 <textarea id="userAddress" rows="3" 
-                          class="form-input" placeholder="Enter your complete address">${defaultAddress}</textarea>
+                          class="form-input" placeholder="Enter your complete address">${escapeBookingMarkup(defaultAddress)}</textarea>
                 <button id="mapSelectBtn" type="button" class="map-select-btn">
                     <i class="fas fa-map-marker-alt"></i> Set on Map
                 </button>
+                <div id="savedAddressSuggestions" class="saved-address-suggestions" hidden></div>
             </div>
 
             <div class="form-group">
@@ -1824,19 +2987,6 @@ function showUserFormOnPage() {
                           class="form-input" placeholder="Any specific instructions for our team"></textarea>
             </div>
 
-            <div class="captcha-container">
-                <label class="form-label">
-                    <i class="fas fa-shield-alt"></i> Verification Code
-                </label>
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <div class="captcha-display" id="captchaText"></div>
-                    <button class="refresh-btn" onclick="generateCaptcha()" type="button">
-                        <i class="fas fa-redo"></i>
-                    </button>
-                </div>
-                <input type="text" id="captchaInput" class="form-input" 
-                       placeholder="Enter the code above" style="margin-top: 10px;">
-            </div>
 
             <button class="next-btn" id="confirmBookingBtn" style="width: 100%;">
                 <i class="fas fa-check-circle"></i> Review Booking
@@ -1853,15 +3003,24 @@ function showUserFormOnPage() {
         });
     }, 300);
     
-    generateCaptcha();
     
     // Attach map button handler
     document.getElementById("mapSelectBtn").onclick = openMapPopup;
-    document.getElementById("confirmBookingBtn").onclick = showBookingConfirmPopup;
+    document.getElementById("confirmBookingBtn").onclick = async event => { const button = event.currentTarget; if (button.disabled || kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return; const oldHTML = button.innerHTML; const oldStyle = button.getAttribute("style"); const oldBusy = button.getAttribute("aria-busy"); button.disabled = true; button.setAttribute("aria-busy","true"); button.innerHTML = '<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Reviewing Booking...'; Object.entries({background:"#555555",color:"#ffffff",opacity:"1","box-shadow":"none",filter:"none",transform:"none",animation:"none","border-color":"#555555",cursor:"not-allowed"}).forEach(([key,value])=>button.style.setProperty(key,value,"important")); try { checkoutUseCoins = true; await showBookingConfirmPopup("enhance"); } finally { button.innerHTML = oldHTML; if(oldStyle === null) button.removeAttribute("style"); else button.setAttribute("style",oldStyle); if(oldBusy === null) button.removeAttribute("aria-busy"); else button.setAttribute("aria-busy",oldBusy); button.disabled = false; } };
 
 const addressField = document.getElementById("userAddress");
 
 if (addressField) {
+    addressField.addEventListener("input", () => {
+        const mapAddress = window.__selectedMapAddress || window.__selectedMapAddressRaw || "";
+        if (normalizedAddressKey(addressField.value) === normalizedAddressKey(mapAddress)) return;
+        selectedMapLat = null;
+        selectedMapLng = null;
+        window.__selectedMapAddress = null;
+        window.__selectedMapAddressRaw = null;
+        window.__selectedMapCoords = null;
+    });
+
     addressField.addEventListener("pointerdown", (event) => {
         const shouldOpenMap =
             window.matchMedia("(max-width: 768px)").matches &&
@@ -1891,28 +3050,16 @@ if (addressField) {
         phoneInput.addEventListener("input", (event) => {
             const nextValue = normalizePhoneNumber(event.target.value);
             event.target.value = nextValue;
-
-            clearTimeout(typingTimer);
-
-            if (nextValue !== firstBookingOfferState.phone && firstBookingOfferState.phone) {
-                resetFirstBookingOffer();
-                renderPricingBreakdown();
-            }
-
-            if (nextValue.length === 10) {
-                typingTimer = setTimeout(() => checkFirstBookingEligibility(nextValue), 250);
-            } else if (!nextValue) {
-                resetFirstBookingOffer();
-                renderPricingBreakdown();
-            }
-        });
-
-        phoneInput.addEventListener("blur", () => {
-            if (phoneInput.value.length === 10) {
-                checkFirstBookingEligibility(phoneInput.value);
-            }
         });
     }
+
+    window.KwikkwashAuth?.syncBookingFields?.();
+    const defaultSavedAddress = window.KwikkwashAuth?.getUser?.()?.addresses?.find(address => address.is_default);
+    const currentAddressValue = document.getElementById("userAddress")?.value.trim() || "";
+    if (defaultSavedAddress && (!currentAddressValue || currentAddressValue.endsWith(","))) {
+        setBookingAddress(defaultSavedAddress);
+    }
+    renderSavedAddressSuggestions();
 }
 
 function editSlot() {
@@ -1944,9 +3091,10 @@ function hideUserForm() {
 }
 
 async function reverseGeocodeLocation(lat, lng) {
+    await waitForGoogleMapsReady(12000);
     if (!window.google?.maps) {
         return {
-            formattedAddress: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+            formattedAddress: "",
             cityName: ""
         };
     }
@@ -1962,13 +3110,13 @@ async function reverseGeocodeLocation(lat, lng) {
         const result = response.results?.[0];
 
         return {
-            formattedAddress: result?.formatted_address || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+            formattedAddress: result?.formatted_address || "",
             cityName: extractCityFromAddressComponents(result?.address_components || [])
         };
     } catch (error) {
         console.error("Reverse geocoding error:", error);
         return {
-            formattedAddress: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+            formattedAddress: "",
             cityName: ""
         };
     }
@@ -1976,7 +3124,7 @@ async function reverseGeocodeLocation(lat, lng) {
 
 async function geocodeCityName(cityName) {
     const query = (cityName || "").trim();
-    if (!query || !window.google?.maps) return null;
+    if (!query || !(await waitForGoogleMapsReady(12000))) return null;
 
     if (!geocoder) {
         geocoder = new google.maps.Geocoder();
@@ -2037,7 +3185,7 @@ async function getPreferredMapCenter() {
 function updateCurrentMapCenter() {
     if (!map) return;
 
-    const center = map.getCenter();
+    const center = map.getCenter(); if (!center) return;
     currentMapCenter = {
         lat: center.lat(),
         lng: center.lng()
@@ -2546,6 +3694,13 @@ function resetMapRuntimeState() {
 }
 
 async function openMapPopup() {
+    if (!googleMapsReady) showToast("Preparing your map...");
+    if (!(await waitForGoogleMapsReady(12000))) {
+        addressMapLockUntil = 0;
+        showToast("Map temporarily unavailable. Please try again.");
+        return;
+    }
+    if (document.getElementById("mapPopup")?.classList.contains("show")) return;
     const popup = document.getElementById("mapPopup");
     popup.classList.add("show");
 
@@ -2630,9 +3785,9 @@ function commitConfirmedMapLocation(coords, rawAddress, displayAddress, addressF
 }
 
 async function confirmMapLocation() {
-    const liveCenter = map?.getCenter
-        ? { lat: map.getCenter().lat(), lng: map.getCenter().lng() }
-        : currentMapCenter;
+    const center = map?.getCenter?.();
+    if (!center) { showToast("Map location unavailable. Please retry."); return; }
+    const liveCenter = { lat: center.lat(), lng: center.lng() };
 
     if (!liveCenter?.lat || !liveCenter?.lng) {
         showToast("Move the map to choose a location");
@@ -2641,6 +3796,10 @@ async function confirmMapLocation() {
 
     const coords = { ...liveCenter };
     const addressData = await reverseGeocodeLocation(coords.lat, coords.lng);
+    if (!addressData.formattedAddress) {
+        showToast("Address could not be detected. Search or enter your full address.");
+        return;
+    }
     const addressField = document.getElementById("userAddress");
     const userPinnedAddress = addressData.formattedAddress;
     const displayAddress = getDisplayAddress(userPinnedAddress);
@@ -2709,7 +3868,299 @@ async function confirmMapLocation() {
     closeMapPopup();
     showToast("Location updated");
 }
-async function showBookingConfirmPopup() {
+/* ===== KWIKKWASH BOOKING REVIEW LOCK ===== */
+let kwaBookingReviewInProgress = false;
+async function showBookingConfirmPopup(stage = "enhance") { if (navigator.onLine === false) { showToast("You are offline. Reconnect and try again."); return; }
+    if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+    kwaBookingReviewInProgress = true;
+    try {
+        if (stage !== "confirm") { stage = "enhance"; checkoutMembershipInitialized = false; checkoutQuote = null; } await showBookingConfirmPopupInternal(stage);
+    } finally {
+        kwaBookingReviewInProgress = false;
+    }
+}
+
+function getBookingAddonContext() {
+    const cityDropdown = document.getElementById("cityDropdown");
+    const city = cityDropdown?.value === "Other"
+        ? document.getElementById("otherCityInput")?.value.trim()
+        : cityDropdown?.value;
+    const services = selectedServices.map(service => String(service.code || "").trim()).filter(Boolean).sort();
+    const subtotal = getPricingBreakdown().subtotal;
+    return {
+        city: city || currentCity || "",
+        services,
+        subtotal,
+        eligibilityKey: `${String(city || currentCity || "").trim().toLowerCase()}|${services.map(value => value.toLowerCase()).join(",")}`,
+    };
+}
+
+function newBookingAddonSessionId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return `kwa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function loadBookingAddons() {
+    const context = getBookingAddonContext();
+    if (!context.services.length || !context.city) return { enabled: false, items: [], initial_visible_count: 3 };
+    syncBookingAddonEligibility(context);
+    if (!checkoutAddonSessionId) checkoutAddonSessionId = newBookingAddonSessionId();
+    checkoutAddonEligibilityKey = context.eligibilityKey;
+    const cacheKey = `${context.eligibilityKey}|${context.subtotal}|${checkoutAddonSessionId}`;
+    if (checkoutAddonCacheKey === cacheKey && checkoutAddonItems.length && Date.now() - checkoutAddonCacheAt < 30000) return { enabled: true, items: checkoutAddonItems, initial_visible_count: checkoutAddonVisibleCount || 3 };
+    const params = new URLSearchParams({
+        city: context.city,
+        service_type: context.services.join(","),
+        subtotal: String(context.subtotal),
+        session_id: checkoutAddonSessionId,
+    });
+    const response = await window.KwikkwashAuth.authFetch(`/addons?${params.toString()}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Add-ons are temporarily unavailable");
+    const liveContext = getBookingAddonContext(); if (cacheKey !== `${liveContext.eligibilityKey}|${liveContext.subtotal}|${checkoutAddonSessionId}`) return {enabled:false,items:[]}; checkoutAddonItems = Array.isArray(data.items) ? data.items : [];
+    checkoutAddonVisibleCount = Math.max(1, Math.min(10, Number(data.initial_visible_count) || 3));
+    const validIds = new Set(checkoutAddonItems.map(item => String(item.addon_id)));
+    checkoutAddonSelectedIds = new Set(Array.from(checkoutAddonSelectedIds).filter(id => validIds.has(id)));
+    checkoutAddonCacheKey = cacheKey;
+    checkoutAddonCacheAt = Date.now();
+    return data;
+}
+
+let checkoutAddonVisibleCount = 3;
+
+function kwaQuoteMoney(value) {
+    return "₹" + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function kwaPriceSummaryMarkup(quote, preview = false) {
+    const amount = Number(quote?.original_total);
+    const payable = Number(quote?.payable_total);
+    if (quote?.payable_total == null || quote?.payable_total === "" || !Number.isFinite(payable) || payable < 0) {
+        return '<p class="kwa-quote-status">Price will be verified before confirmation.</p>';
+    }
+    const row = (name, value, sign = "", detail = "", color = "") => '<div class="kwa-price-row '+color+'"><span>'+escapeBookingMarkup(name)+(detail ? '<small>'+escapeBookingMarkup(detail)+'</small>' : '')+'</span><b>'+sign+kwaQuoteMoney(value)+'</b></div>';
+    const added = Array.isArray(quote.addons) ? quote.addons.map(item => item.addon_service || "").filter(Boolean).join(" · ") : "";
+    const discounts = [["Gold savings", quote.membership_discount], [String(quote.offer_code || "Offer discount"), quote.offer_discount], ["Kwikk Coins" + (Number(quote.wallet_coins_used) > 0 ? " (" + Number(quote.wallet_coins_used).toLocaleString("en-IN",{maximumFractionDigits:2}) + " coins)" : ""), quote.coin_discount]];
+    return '<div class="kwa-price-summary"><div class="kwa-price-heading"><strong>Price breakdown</strong>'+(preview ? '<small>Current quote</small>' : '')+'</div><div class="kwa-price-lines">'+
+        (quote?.original_total != null && quote.original_total !== "" && Number.isFinite(amount) && amount >= 0 ? row("Services", amount) : '<p class="kwa-quote-status">Service breakdown unavailable</p>')+
+        (Number(quote.addons_total) > 0 || added ? row("Add-ons", Number(quote.addons_total || 0), "+", added) : "")+
+        (Number(quote.membership_price) > 0 ? row("Gold membership", Number(quote.membership_price), "+") : "")+
+        discounts.filter(([,value]) => Number.isFinite(Number(value)) && Number(value) > 0).map(([name,value]) => row(name, Number(value), "−", "", "is-saving")).join("")+
+        '</div><div class="kwa-price-total"><span>'+(preview ? "Current payable" : "Final payable")+'</span><strong>'+kwaQuoteMoney(payable)+'</strong></div></div>';
+}
+
+function kwaEnhancePriceSlot() {
+    return '<div class="kwa-enhance-price" data-kwa-price-preview aria-live="polite"><p class="kwa-quote-status">Checking price…</p></div>';
+}
+
+// Debounced non-committing quote preview. Final confirmation obtains a fresh quote.
+function kwaBindPricePreview(popup, initialQuote) {
+    const target = popup.querySelector("[data-kwa-price-preview]");
+    if (!target) return;
+    let revision = 0;
+    let timer;
+    const goldSelected = () => Boolean(popup.querySelector("#kwaChooseGold")?.checked);
+    const selectionKey = () => JSON.stringify([goldSelected(), checkoutUseCoins, Array.from(checkoutAddonSelectedIds).sort(), getBookingAddonContext().eligibilityKey]);
+    function show(quote, enabled) {
+        if (!isBookingMembershipQuoteValid(quote, enabled)) throw new Error("Quote selection changed");
+        target.innerHTML = kwaPriceSummaryMarkup(quote, true);
+        const saving = popup.querySelector("[data-kwa-gold-saving]");
+        if (saving && enabled) saving.textContent = Number(quote.membership_discount) > 0 ? "Gold savings on this quote: " + kwaQuoteMoney(quote.membership_discount) : "No Gold discount applies to the current quote.";
+        const estimate = popup.querySelector("#kwaCoinsEstimate");
+        if (estimate && checkoutUseCoins) estimate.textContent = kwaQuoteMoney(quote.coin_discount || 0);
+        target.removeAttribute("aria-busy");
+    }
+    const refresh = () => {
+        const current = ++revision;
+        clearTimeout(timer);
+        if (!target.isConnected || !popup.classList.contains("show")) return;
+        const saving = popup.querySelector("[data-kwa-gold-saving]");
+        if (saving) saving.textContent = goldSelected() ? "Checking Gold savings…" : "Add Gold to check updated savings.";
+        target.setAttribute("aria-busy","true");
+        const heading = target.querySelector(".kwa-price-heading small");
+        if (heading) {
+            heading.textContent = "Updating…";
+        } else {
+            target.innerHTML = '<p class="kwa-quote-status"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Updating price…</p>';
+        }
+        timer = setTimeout(async () => {
+            if (!target.isConnected || !popup.classList.contains("show") || kwaBookingSubmissionInProgress) return;
+            const enabled = goldSelected();
+            const key = selectionKey();
+            try {
+                const quote = await fetchCheckoutQuote(enabled, false);
+                if (current !== revision || key !== selectionKey() || !target.isConnected || !popup.classList.contains("show")) return;
+                show(quote, enabled);
+            } catch (error) {
+                if (current !== revision || !target.isConnected || !popup.classList.contains("show")) return;
+                target.removeAttribute("aria-busy");
+                target.innerHTML = '<p class="kwa-quote-status">Could not refresh price. <button type="button" data-kwa-retry-price>Retry</button></p>';
+                target.querySelector("[data-kwa-retry-price]")?.addEventListener("click", refresh);
+            }
+        }, 240);
+    };
+    popup.onKwaRefreshPrice = refresh;
+    try { show(initialQuote, goldSelected()); } catch (_) { refresh(); }
+}
+
+function updateBookingAddonSummary(container) {
+    const selected = checkoutAddonItems.filter(item => checkoutAddonSelectedIds.has(String(item.addon_id)));
+    const total = selected.reduce((sum, item) => sum + Number(item.price || 0), 0);
+    const count = container.querySelector("[data-kwa-addon-count]");
+    const amount = container.querySelector("[data-kwa-addon-total]");
+    if (count) count.textContent = selected.length ? `${selected.length} selected` : "Optional upgrades";
+    if (amount) amount.textContent = `₹${total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+async function renderBookingAddons(popup, addonsTask = null) {
+    const container = popup.querySelector("#kwaBookingAddons");
+    if (!container) return;
+    container.innerHTML = '<div class="kwa-addon-loading"><i class="fas fa-circle-notch fa-spin"></i> Finding useful upgrades…</div>';
+    try {
+        const result = addonsTask ? await addonsTask : {data: await loadBookingAddons()}; if (!container.isConnected) return; if (result.error) throw result.error; const data = result.data;
+        if (!data.enabled || !checkoutAddonItems.length) { container.hidden = true; container.innerHTML = ""; return; }
+        container.hidden = false;
+        const initialCount = checkoutAddonVisibleCount;
+        const visibleItems = checkoutAddonsExpanded ? checkoutAddonItems : checkoutAddonItems.slice(0, initialCount);
+        const rows = visibleItems.map(item => {
+            const id = String(item.addon_id);
+            const checked = checkoutAddonSelectedIds.has(id);
+            return `<label class="kwa-addon-row ${checked ? "is-selected" : ""}"><input type="checkbox" data-kwa-addon-id="${escapeBookingMarkup(id)}" ${checked ? "checked" : ""}><span class="kwa-addon-copy"><strong>${escapeBookingMarkup(item.addon_service)}</strong>${item.short_benefit ? `<small>${escapeBookingMarkup(item.short_benefit)}</small>` : ""}</span><span class="kwa-addon-action"><b>+₹${Number(item.price || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</b><span class="kwa-addon-check"><span class="kwa-addon-add"><i class="fas fa-plus" aria-hidden="true"></i> Add</span><span class="kwa-addon-added"><i class="fas fa-check" aria-hidden="true"></i> Added</span></span></span></label>`;
+        }).join("");
+        const hasMore = checkoutAddonItems.length > initialCount;
+        container.innerHTML = `<section class="kwa-booking-addons"><header><span><i class="fas fa-wand-magic-sparkles"></i><b>Make your clean even better</b><small data-kwa-addon-count>Optional upgrades</small></span><strong data-kwa-addon-total>₹0</strong></header><div class="kwa-addon-list">${rows}</div>${hasMore ? `<button type="button" class="kwa-addon-more">${checkoutAddonsExpanded ? "Show less" : `View ${checkoutAddonItems.length - initialCount} more`}<i class="fas fa-chevron-${checkoutAddonsExpanded ? "up" : "down"}"></i></button>` : ""}</section>`;
+        container.querySelectorAll("[data-kwa-addon-id]").forEach(input => input.addEventListener("change", event => {
+            const id = String(event.currentTarget.dataset.kwaAddonId || ""); if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { event.currentTarget.checked = checkoutAddonSelectedIds.has(id); return; } if (event.currentTarget.checked && !checkoutAddonSelectedIds.has(id) && checkoutAddonSelectedIds.size >= 20) { event.currentTarget.checked = false; showToast("You can select up to 20 add-ons."); return; }
+            if (event.currentTarget.checked) checkoutAddonSelectedIds.add(id); else checkoutAddonSelectedIds.delete(id);
+            event.currentTarget.closest(".kwa-addon-row")?.classList.toggle("is-selected", event.currentTarget.checked);
+            checkoutQuote = null;
+            updateBookingAddonSummary(container);
+            popup.onKwaRefreshPrice?.();
+        }));
+        container.querySelector(".kwa-addon-more")?.addEventListener("click", async () => {
+            if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return; checkoutAddonsExpanded = !checkoutAddonsExpanded;
+            await renderBookingAddons(popup, Promise.resolve({data}));
+        });
+        updateBookingAddonSummary(container);
+    } catch (error) {
+        console.warn("Booking add-ons unavailable", error);
+        container.hidden = true;
+        container.innerHTML = "";
+    }
+}
+
+async function showExistingGoldPopup(base, addonsTask) {
+    checkoutMembershipEnabled = false;
+    checkoutMembershipTemplate = null;
+    localStorage.removeItem(MEMBERSHIP_INTENT_KEY);
+    const popup = document.getElementById("bookingConfirmPopup");
+    let card = "";
+    const renderCard = window.KwikkwashAuth.renderBookingMembershipCard;
+    if (typeof renderCard === "function") {
+        try {
+            const response = await window.KwikkwashAuth.authFetch("/membership/active");
+            const data = await response.json();
+            if (response.ok && JSON.stringify(data).includes(JSON.stringify(base.membership_assignment_id))) card = renderCard(data);
+        } catch (error) { console.warn("Membership details unavailable", error); }
+        if (!card) card = renderCard({card:{assignment_id:base.membership_assignment_id,name:base.membership_name,status:"active",benefits:"Exclusive Gold benefits"}});
+    }
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3>Enhance Your Booking</h3><span aria-hidden="true"></span></div><div class="confirm-body">${card}${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueMember">Continue to Booking</button></div></div>`;
+    popup.classList.add("show");
+    await renderBookingAddons(popup, addonsTask);
+    bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
+    popup.querySelector("#kwaContinueMember").addEventListener("click", async event => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+        const button = event.currentTarget;
+        button.disabled = true;
+        try { await showBookingConfirmPopup("confirm"); }
+        finally { button.disabled = false; }
+    });
+}
+
+async function showCoinsOnlyBookingPopup(base, addonsTask) {
+    const popup = document.getElementById("bookingConfirmPopup");
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer"><i class="fas fa-arrow-left"></i></button><h3 style="font-size:1.05rem">Enhance Your Booking</h3><span></span></div><div class="confirm-body">${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div></div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueCoins">Continue to Booking</button></div></div>`;
+    popup.classList.add("show");
+    await renderBookingAddons(popup, addonsTask);
+    bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
+    popup.querySelector("#kwaContinueCoins").addEventListener("click", async event => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+        const button = event.currentTarget; button.disabled = true;
+        checkoutMembershipEnabled = false; checkoutQuote = null;
+        try { await showBookingConfirmPopup("confirm"); } finally { button.disabled = false; }
+    });
+}
+function renderBookingCoinsChoice(base) {
+    const discount = Number(base?.coin_discount ?? NaN);
+    return `<label style="display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.4rem .65rem;margin:.35rem 0;border:1px solid rgba(212,175,55,.28);border-radius:10px;cursor:pointer"><input type="checkbox" id="kwaUseCoins" ${checkoutUseCoins ? "checked" : ""} style="width:19px;height:19px;flex-shrink:0;accent-color:#e8b944"><span style="flex:1;font-size:.85rem;font-weight:600">Use my Kwikk Coins<small id="kwaCoinsNote" style="display:block;font-size:.72rem;font-weight:400;opacity:.75">${checkoutUseCoins ? "Apply eligible coins" : "Save coins for later"}</small></span><strong id="kwaCoinsEstimate" data-known="${checkoutUseCoins && Number.isFinite(discount) && discount >= 0 ? "yes" : "no"}" style="color:#e8b944;font-size:.85rem;text-decoration:${checkoutUseCoins ? "none" : "line-through"};opacity:${checkoutUseCoins ? "1" : ".5"}" title="Current quote estimate">${checkoutUseCoins ? (Number.isFinite(discount) && discount >= 0 ? "\u20B9" + discount.toLocaleString("en-IN") : "…") : "Off"}</strong></label>`;
+}
+function bindBookingCoinsChoice(popup) {
+    const input = popup.querySelector("#kwaUseCoins");
+    input?.addEventListener("change", () => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { input.checked = checkoutUseCoins; return; }
+        checkoutUseCoins = input.checked; checkoutQuote = null;
+        popup.querySelector("#kwaCoinsNote").textContent = checkoutUseCoins ? "Apply eligible coins" : "Save coins for later";
+        const estimate = popup.querySelector("#kwaCoinsEstimate"); if (estimate) { estimate.style.textDecoration = checkoutUseCoins ? "none" : "line-through"; estimate.style.opacity = checkoutUseCoins ? "1" : ".5"; estimate.textContent = checkoutUseCoins ? "…" : "Off"; }
+        popup.onKwaRefreshPrice?.();
+    });
+}
+async function showEnhanceBookingPopup(base, addonsTask) {
+    const plan = checkoutMembershipTemplate;
+    const popup = document.getElementById("bookingConfirmPopup");
+    const gold = await fetchCheckoutQuote(true, false).catch(() => null);
+    if (!base || Number(base.membership_price || 0) > 0) { showToast("Could not verify your final bill. Please try again."); return; }
+    const fee = Number(gold?.membership_price || 0);
+    const canAdd = Boolean(gold && fee > 0 && Math.abs(fee - Number(plan.price)) < 0.01);
+    const saving = Number(gold?.membership_discount || 0);
+    const days = Number(plan.validity_days || 0);
+    const value = Number(plan.discount_value ?? plan.discount_percent ?? plan.discount_amount ?? 0);
+    const percent = String(plan.discount_type || "").toLowerCase().includes("percent") || plan.discount_percent != null;
+    const benefit = value > 0 ? `${percent ? value + "%" : "&#8377;" + value} OFF on ALL SERVICES` : "Exclusive savings on ALL SERVICES";
+    popup.innerHTML = `<div class="confirm-box kwa-enhance-box"><div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3>Enhance Your Booking</h3><span aria-hidden="true"></span></div>
+        <div class="confirm-body">
+            <label class="kwa-gold-offer ${canAdd ? "" : "is-unavailable"}">
+                <input type="checkbox" id="kwaChooseGold" ${canAdd ? "" : "disabled"}>
+                <span class="kwa-gold-offer-promise">Pay Once. Save Every Time.</span>
+                <span class="kwa-gold-offer-main"><small><i class="fas fa-crown"></i> KWIKKWASH GOLD</small><strong>${value > 0 ? (percent ? value + "%" : "₹" + value) + " OFF" : "Exclusive benefits"}</strong><span>On every eligible booking</span></span>
+                <span class="kwa-gold-offer-value"><b>₹${Number(plan.price || 0).toLocaleString("en-IN")}</b><small>One-time fee${days > 0 ? ` · ${days} days` : ""}</small><span class="kwa-gold-offer-check"><span class="kwa-addon-add">+ Add Gold</span><span class="kwa-addon-added">✓ Added</span></span></span>
+                ${canAdd && saving > 0 ? `<span class="kwa-gold-offer-saving" data-kwa-gold-saving><i class="fas fa-check-circle"></i> Initial Gold quote: ₹${saving.toLocaleString("en-IN")} savings</span>` : ""}
+                ${!canAdd ? '<span class="kwa-gold-offer-saving">Gold pricing is currently unavailable.</span>' : ""}
+            </label>
+            ${renderBookingCoinsChoice(base)}<div id="kwaBookingAddons"></div>
+        </div><div class="confirm-buttons kwa-enhance-actions">${kwaEnhancePriceSlot()}<button type="button" class="confirm-btn confirm" id="kwaContinueGold">Continue to Booking</button></div></div>`;
+    popup.classList.add("show");
+    await renderBookingAddons(popup, addonsTask);
+    bindBookingCoinsChoice(popup);
+    kwaBindPricePreview(popup, base);
+    const choose = popup.querySelector("#kwaChooseGold");
+    choose?.addEventListener("change", () => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) { choose.checked = checkoutMembershipEnabled; return; }
+        popup.onKwaRefreshPrice?.();
+    });
+    popup.querySelector("#kwaContinueGold").addEventListener("click", async event => {
+        if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+        const button = event.currentTarget;
+        button.disabled = true;
+        checkoutMembershipEnabled = Boolean(canAdd && choose?.checked);
+        checkoutQuote = null;
+        try { await showBookingConfirmPopup("confirm"); }
+        finally { button.disabled = false; }
+    });
+
+}
+
+function isBookingMembershipQuoteValid(pricing, membershipEnabled = checkoutMembershipEnabled) { if (!pricing || checkoutQuoteCoinChoices.get(pricing) !== checkoutUseCoins) return false; const addons = Array.isArray(pricing.addons) ? pricing.addons : []; const ids = addons.map(item => String(item.addon_id)); if (ids.length !== checkoutAddonSelectedIds.size || new Set(ids).size !== ids.length || ids.some(id => !checkoutAddonSelectedIds.has(id))) return false; const prices = addons.map(item => Number(item.price ?? NaN)); const addonTotal = Number(pricing.addons_total ?? (addons.length ? NaN : 0)); if (prices.some(price => !Number.isFinite(price) || price < 0) || !Number.isFinite(addonTotal) || addonTotal < 0 || Math.abs(prices.reduce((sum,price)=>sum+price,0)-addonTotal) >= 0.01) return false;
+    if (!pricing || pricing.payable_total == null || pricing.payable_total === "" || !Number.isFinite(Number(pricing.payable_total)) || Number(pricing.payable_total) < 0) return false;
+    const fee = Number(pricing.membership_price ?? 0);
+    if (!Number.isFinite(fee) || fee < 0) return false;
+    if (!membershipEnabled) return fee === 0;
+    const expectedFee = Number(checkoutMembershipTemplate?.price);
+    return Boolean(checkoutMembershipTemplate?.template_id && Number.isFinite(expectedFee) && expectedFee > 0 && Math.abs(fee - expectedFee) < 0.01);
+}
+
+async function showBookingConfirmPopupInternal(stage) {
     // Strong vibration when popup opens
     if (navigator.vibrate) {
         navigator.vibrate([200, 80, 200]);
@@ -2718,7 +4169,6 @@ async function showBookingConfirmPopup() {
     // Get all details
     const phone = document.getElementById("userPhone").value.trim();
     const address = getBookingAddressValue();
-    const captchaInput = document.getElementById("captchaInput").value.trim();
     
     // Validate basic info first
     if (!/^[6-9]\d{9}$/.test(phone)) {
@@ -2731,16 +4181,9 @@ async function showBookingConfirmPopup() {
         return;
     }
 
-    if (!captchaInput || captchaInput !== window.__captcha) {
-        showToast("Invalid verification code");
-        generateCaptcha();
-        return;
-    }
+    const identity = await ensureBookingCustomer(phone, stage !== "confirm");
+    if (!identity) return;
 
-    await checkFirstBookingEligibility(phone);
-    if (firstBookingOfferState.eligible && !firstBookingOfferState.applied && document.getElementById("firstbookPopup")) {
-        return;
-    }
     
     // Calculate total units for service time estimate
     const totalUnits = selectedServices.reduce((sum, s) => sum + (s.units || 0), 0);
@@ -2751,9 +4194,15 @@ async function showBookingConfirmPopup() {
         `${window.__selectedSlot.start_time} - ${window.__selectedSlot.end_time}` : 
         "Flexible Timing";
     
-    // Get total amount
-    const total = document.getElementById("total").innerText;
-    const { discount } = getPricingBreakdown();
+    checkoutQuote = null;
+    let pricing;
+    try {
+        if (stage !== "confirm") { const addonsTask = loadBookingAddons().then(data => ({data}), error => ({error})); const [, base] = await Promise.all([loadCheckoutMembershipChoice(), fetchCheckoutQuote(false, false)]); if (Number(base.membership_price ?? 0) !== 0) throw new Error("Could not verify membership pricing"); if (base.membership_assignment_id && base.membership_is_new === false) return await showExistingGoldPopup(base, addonsTask); if (checkoutMembershipTemplate) return await showEnhanceBookingPopup(base, addonsTask); checkoutMembershipEnabled = false; return await showCoinsOnlyBookingPopup(base, addonsTask); } else { pricing = await fetchCheckoutQuote(checkoutMembershipEnabled, false); } if (!isBookingMembershipQuoteValid(pricing)) throw new Error("Membership pricing could not be verified. Please review again."); checkoutQuote = pricing;
+    } catch (error) {
+        console.error("Checkout quote failed:", error);
+        showToast(error.message || "Could not calculate your final bill");
+        return;
+    }
     
     // Get service names
     const serviceNames = selectedServices.map(s => s.code.replace(/_/g, ' ')).join(', ');
@@ -2762,31 +4211,29 @@ async function showBookingConfirmPopup() {
     const popup = document.getElementById('bookingConfirmPopup');
     popup.innerHTML = `
         <div class="confirm-box">
-            <div class="confirm-header">
-                <h3><i class="fas fa-clipboard-check"></i> Confirm Booking</h3>
-            </div>
+            <div class="confirm-header" style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;padding:.6rem"><button type="button" aria-label="Go back" onclick="backFromBookingReview()" style="width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--bg-dark);cursor:pointer;font-size:1.1rem"><i class="fas fa-arrow-left"></i></button><h3 style="font-size:1.05rem;line-height:1.3">Confirm Booking</h3><span aria-hidden="true"></span></div>
             <div class="confirm-body">
                 <div class="confirm-detail-row">
                     <span class="confirm-label"><i class="fas fa-tools"></i> Services:</span>
-                    <span class="confirm-value">${serviceNames}</span>
+                    <span class="confirm-value">${escapeBookingMarkup(serviceNames)}</span>
                 </div>
                 <div class="confirm-detail-row">
                     <span class="confirm-label"><i class="fas fa-clock"></i> Arrival Window:</span>
-                    <span class="confirm-value">${slotText}</span>
+                    <span class="confirm-value">${escapeBookingMarkup(slotText)}</span>
                 </div>
                 <div class="confirm-detail-row">
                     <span class="confirm-label"><i class="fas fa-hourglass-half"></i> Est. Service Time:</span>
                     <span class="confirm-value">~${estimatedHours} hours</span>
                 </div>
-                <div class="confirm-detail-row">
-                    <span class="confirm-label"><i class="fas fa-rupee-sign"></i> Total Amount:</span>
-                    <span class="confirm-value confirm-highlight">&#8377;${total}</span>
+                ${kwaPriceSummaryMarkup(pricing)}
+                ${pricing.welcome_coin_bonus > 0 ? `
+                <div class="confirm-wallet-note confirm-welcome-note">
+                    <i class="fas fa-gift"></i> ${Number(pricing.welcome_coin_bonus).toFixed(2)} welcome coins will be added after this booking and kept for your next visit.
                 </div>
-                
-                ${discount > 0 ? `
-                <div class="confirm-detail-row">
-                    <span class="confirm-label"><i class="fas fa-ticket-alt"></i> Coupon:</span>
-                    <span class="confirm-value">${FIRSTBOOK_CODE} (-Rs ${discount.toFixed(2)})</span>
+                ` : ""}
+                ${pricing.wallet_coins_used > 0 ? `
+                <div class="confirm-wallet-note">
+                    All usable coins have been applied. Balance after booking: ${Number(pricing.wallet_balance_after).toFixed(2)} coins.
                 </div>
                 ` : ""}
                 <div class="confirm-note">
@@ -2805,11 +4252,31 @@ async function showBookingConfirmPopup() {
     popup.classList.add('show');
 }
 
+async function backFromBookingReview() {
+    if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+    const popup = document.getElementById("bookingConfirmPopup");
+    const hadMembership = Boolean(checkoutQuote?.membership_assignment_id); checkoutQuote = null;
+    if (popup.querySelector(".kwa-enhance-box")) {
+        closeConfirmPopup();
+        return;
+    }
+    const buttons = popup.querySelectorAll("button");
+    buttons.forEach(button => button.disabled = true);
+    try { await showBookingConfirmPopup("enhance"); }
+    finally { buttons.forEach(button => button.disabled = false); }
+}
+
 function closeConfirmPopup() {
     document.getElementById('bookingConfirmPopup').classList.remove('show');
 }
 
-function proceedToBooking() {
+function proceedToBooking() { if (navigator.onLine === false) { showToast("You are offline. Reconnect to confirm your booking."); return; }
+    if (kwaBookingReviewInProgress || kwaBookingSubmissionInProgress) return;
+    if (!checkoutQuote) {
+        closeConfirmPopup();
+        showToast("Please review your final bill again.");
+        return;
+    }
     closeConfirmPopup();
     
     // Strong vibration before submitting
@@ -2821,26 +4288,16 @@ function proceedToBooking() {
     submitBooking();
 }
 
-function generateCaptcha() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let captcha = "";
-    for (let i = 0; i < 5; i++) {
-        captcha += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    window.__captcha = captcha;
-    const captchaEl = document.getElementById("captchaText");
-    if (captchaEl) captchaEl.innerText = captcha;
-}
 
 async function downloadPopup() {
     const popup = document.getElementById('successPopup');
     if (!popup) return;
 
     try {
-        const canvas = await html2canvas(popup, {
+        const canvas = await loadBookingCaptureLibrary().then(render => render(popup, {
             scale: 2,
             backgroundColor: '#141414'
-        });
+        }));
         const link = document.createElement('a');
         link.download = 'kwikkwash-booking.png';
         link.href = canvas.toDataURL('image/png');
@@ -2851,13 +4308,24 @@ async function downloadPopup() {
     }
 }
 
-async function submitBooking() {
+/* ===== KWIKKWASH BOOKING SUBMISSION LOCK ===== */
+let kwaBookingSubmissionInProgress = false;
+async function submitBooking() { if (navigator.onLine === false) { showToast("Internet disconnected. Please reconnect and review your booking."); return; }
+    if (kwaBookingSubmissionInProgress) return;
+    kwaBookingSubmissionInProgress = true;
+    try {
+        await submitBookingInternal();
+    } finally {
+        kwaBookingSubmissionInProgress = false;
+    }
+}
+
+async function submitBookingInternal() { const reviewedQuote = checkoutQuote; const reviewedMembership = checkoutMembershipEnabled; const reviewedTemplate = checkoutMembershipTemplate?.template_id;
     console.log("submitBooking triggered");
     
     const phone = document.getElementById("userPhone").value.trim();
     const address = getBookingAddressValue();
     const instructions = document.getElementById("userInstructions").value.trim();
-    const captchaInput = document.getElementById("captchaInput").value.trim();
 
     const btn = document.getElementById("confirmBookingBtn");
     if (btn.disabled) return;
@@ -2873,11 +4341,9 @@ async function submitBooking() {
         return;
     }
 
-    if (!captchaInput || captchaInput !== window.__captcha) {
-        showToast("Invalid verification code");
-        generateCaptcha();
-        return;
-    }
+    const identity = await ensureBookingCustomer(phone);
+    if (!identity) return; syncBookingAddonEligibility(); if (checkoutQuote !== reviewedQuote || checkoutMembershipEnabled !== reviewedMembership || checkoutMembershipTemplate?.template_id !== reviewedTemplate || !isBookingMembershipQuoteValid(checkoutQuote)) { checkoutQuote = null; showToast("Please review your final bill again."); return; }
+
 
     const dropdown = document.getElementById("cityDropdown");
     const otherInput = document.getElementById("otherCityInput");
@@ -2901,9 +4367,10 @@ async function submitBooking() {
 
     const payload = {
         booking_id: "BKG" + Date.now(),
-        customer_name: phone,
+        customer_name: window.KwikkwashAuth?.getUser?.()?.name || phone,
         phone: phone,
         city: city,
+        partner_code: selectedServices[0]?.partner_code || "",
         service_code: serviceCodes,
 booking_date: (() => {
     const d = new Date();
@@ -2924,18 +4391,22 @@ booking_date: (() => {
         // Use confirmed map coordinates if available, otherwise use geolocation.
         lat: selectedMapLat || userLocation?.lat || null,
         lng: selectedMapLng || userLocation?.lng || null,
-        applied_coupon: firstBookingOfferState.applied ? FIRSTBOOK_CODE : "",
-        coupon_used: firstBookingOfferState.applied ? discount : 0,
+        applied_coupon: checkoutQuote?.offer_code || "",
+        coupon_used: checkoutQuote?.offer_discount || discount,
         amount: subtotal.toFixed(2),
         gst_amount: gst.toFixed(2),
-        total_amount: total.toFixed(2)
+        total_amount: Number(checkoutQuote?.payable_total ?? total).toFixed(2),
+        membership_template_id: checkoutMembershipEnabled ? checkoutMembershipTemplate?.template_id : null,
+        use_coins: checkoutUseCoins,
+        addon_ids: Array.from(checkoutAddonSelectedIds),
+        referral_code: window.KwikkwashAuth?.getPendingReferralCode?.() || ""
     };
 
     try {
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
 
-        const res = await fetch(`${BASE_URL}/kwikkwash/bookings`, {
+        const res = await window.KwikkwashAuth.authFetch("/bookings", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
@@ -2944,24 +4415,35 @@ booking_date: (() => {
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
-            showToast(data.detail || data.message || "Booking failed");
+            showToast(typeof data.detail === "string" ? data.detail : (data.message || "Booking failed"));
             throw new Error("Booking failed");
+        }
+
+        payload.booking_id = data.booking_id || payload.booking_id;
+        if (payload.referral_code) window.KwikkwashAuth?.clearPendingReferralCode?.();
+        await window.KwikkwashAuth.loadMe().catch(() => null);
+        if (data.pricing?.membership_is_new) {
+            localStorage.removeItem(MEMBERSHIP_INTENT_KEY);
+            checkoutMembershipTemplate = null;
+            checkoutMembershipEnabled = false;
+            checkoutMembershipInitialized = false;
         }
 
         hideUserForm();
         
         const isOtherCity = dropdown.value === "Other";
-        showSuccessPopup(payload.booking_id, isOtherCity);
+        showSuccessPopup(payload.booking_id, isOtherCity, data.pricing || checkoutQuote);
 
         window.__selectedMapAddress = null;
         window.__selectedMapAddressRaw = null;
         window.__selectedMapCoords = null;
-        resetFirstBookingOffer();
+        resetCheckoutQuote();
 
         // Reset selections
         window.__selectedSlot = null;
         window.__slotData = null;
         selectedServices = [];
+        resetBookingAddons();
         selectedMapLat = null;
         selectedMapLng = null;
 
@@ -2979,16 +4461,15 @@ booking_date: (() => {
         console.error("Booking error:", error);
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-check-circle"></i> Review Booking';
-        generateCaptcha();
     }
 }
 
-function showSuccessPopup(bookingId, isOtherCity) {
+function showSuccessPopup(bookingId, isOtherCity, pricing = null) {
     const popup = document.createElement('div');
     popup.className = 'success-popup';
     popup.id = 'successPopup';
     
-    const total = document.getElementById("total").innerText;
+    const total = Number(pricing?.payable_total ?? document.getElementById("total").innerText).toFixed(2);
     const slotText = window.__selectedSlot?.slot_name || "Flexible Timing";
     
     if (isOtherCity) {
@@ -3001,7 +4482,7 @@ function showSuccessPopup(bookingId, isOtherCity) {
             <h3 style="color: #F6C84C;">Thank You!</h3>
 
             <p style="color:#ccc; margin-top:10px; line-height:1.6;">
-                We truly appreciate your interest in KwikkWash Proclean Services.<br>
+                We truly appreciate your interest in Kwikkwash ProClean services.<br>
                 We are actively expanding and will be launching our services in your area very soon.
             </p>
 
@@ -3019,13 +4500,22 @@ function showSuccessPopup(bookingId, isOtherCity) {
             <h3 style="color: #F6C84C; margin-bottom: 1rem;">Booking Confirmed</h3>
 
             <div style="background:#2a2a2a;padding:1rem;border-radius:10px;margin:1rem 0;border-left:4px solid #F6C84C;">
-                <p><strong>Booking ID:</strong> ${bookingId}</p>
-                <p><strong>Arrival Window:</strong> ${slotText}</p>
+                <p><strong>Booking ID:</strong> ${escapeBookingMarkup(bookingId)}</p>
+                <p><strong>Arrival Window:</strong> ${escapeBookingMarkup(slotText)}</p>
                 <p style="font-size:13px;color:#aaa;">
                     Our team will arrive anytime within this window. Actual service time depends on the scope of work.
                 </p>
                 <p style="margin-top:8px;"><strong>Payable Amount:</strong> &#8377;${total}</p>
+                ${pricing?.wallet_coins_used > 0 ? `<p style="margin-top:6px;color:#8cffb0;"><strong>${Number(pricing.wallet_coins_used).toFixed(2)} Kwikk Coins used</strong></p>` : ""}
             </div>
+
+            <section id="bookingNotificationPrompt" class="booking-notification-prompt" aria-live="polite">
+                <span class="booking-notification-icon"><i class="fas fa-bell"></i></span>
+                <span class="booking-notification-copy">
+                    <strong>Get live booking updates</strong>
+                    <small>Checking notification status on this device...</small>
+                </span>
+            </section>
 
             <div style="display: flex; gap: 10px; justify-content: center;">
                 <button onclick="capturePopup()" class="popup-btn">
@@ -3039,14 +4529,62 @@ function showSuccessPopup(bookingId, isOtherCity) {
     }
     
     document.body.appendChild(popup);
+    if (!isOtherCity) hydrateBookingNotificationPrompt();
+}
+
+async function hydrateBookingNotificationPrompt() {
+    const box = document.getElementById("bookingNotificationPrompt");
+    const notifications = window.KwikkwashAuth;
+    if (!box || !notifications?.getNotificationStatus) return;
+
+    const render = status => {
+        if (!box.isConnected) return;
+        const mode = status?.mode || "off";
+        if (["unsupported", "disabled"].includes(mode)) {
+            box.hidden = true;
+            return;
+        }
+        box.hidden = false;
+        box.classList.toggle("is-on", mode === "enabled");
+        box.classList.toggle("is-blocked", mode === "blocked");
+        if (mode === "enabled") {
+            box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-check"></i></span><span class="booking-notification-copy"><strong>Live updates are on</strong><small>This device will receive booking, wallet and membership updates.</small></span>`;
+            return;
+        }
+        if (mode === "blocked") {
+            box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-bell-slash"></i></span><span class="booking-notification-copy"><strong>Notifications are blocked</strong><small>Allow notifications for kwikkwash.com from your browser settings.</small></span>`;
+            return;
+        }
+        box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-bell"></i></span><span class="booking-notification-copy"><strong>Know when your booking moves</strong><small>Get booking confirmation, service, billing, wallet and membership updates on this device.</small></span><button id="enableBookingNotifications" type="button">Notify me</button>`;
+        document.getElementById("enableBookingNotifications")?.addEventListener("click", async event => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            button.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Enabling`;
+            const result = await notifications.enableNotifications();
+            render(result);
+        }, { once: true });
+    };
+
+    try {
+        render(await notifications.getNotificationStatus());
+    } catch (error) {
+        box.hidden = true;
+    }
 }
 
 function closeSuccessPopup() {
-    const popup = document.getElementById('successPopup');
-    if (popup) {
-        popup.remove();
-    }
-    location.reload();
+    const popup = document.getElementById("successPopup");
+    if (!popup) return;
+    popup.remove();
+    clearSelectedServices();
+    clearTransientBookingUi();
+    const nextBtn = document.getElementById("nextBtn");
+    if (nextBtn) nextBtn.style.display = "none";
+    checkoutMembershipTemplate = null;
+    checkoutMembershipEnabled = false;
+    checkoutMembershipInitialized = false;
+    checkoutMembershipCity = "";
+    window.scrollToBooking?.();
 }
 
 function openTermsPopup() {
@@ -3102,21 +4640,38 @@ async function init() {
     const otherInput = document.getElementById("otherCityInput");
     const popupCitySelect = document.getElementById("locationPopupCitySelect");
 
-    dropdown.innerHTML = availableCities.map(c => `<option value="${c}">${c}</option>`).join("");
+    dropdown.innerHTML = availableCities.map(c => `<option value="${escapeBookingMarkup(c)}">${escapeBookingMarkup(c)}</option>`).join("");
     dropdown.innerHTML += `<option value="Other">Other City</option>`;
+    renderPageCityFoldMenu();
     populateVehicleTypeOptions([], "");
     if (popupCitySelect) {
         popupCitySelect.innerHTML = `<option value="">Select city</option>` +
-            availableCities.map(city => `<option value="${city}">${city}</option>`).join("") +
+            availableCities.map(city => `<option value="${escapeBookingMarkup(city)}">${escapeBookingMarkup(city)}</option>`).join("") +
             `<option value="Other">Other City</option>`;
+        renderPopupCityFoldMenu();
+        updateLocationPopupFlowState();
     }
     otherInput.placeholder = "Enter your city name";
     moveCitySelectorToTopBar();
     revealAppAfterLocationReady();
 
+    const authUser = await window.KwikkwashAuth?.whenReady?.();
+    if (authUser?.preferred_city && authUser?.preferred_vehicle_type) {
+        const savedProfileCity = availableCities.find(
+            city => city.toLowerCase() === String(authUser.preferred_city).toLowerCase()
+        );
+        if (savedProfileCity) {
+            localStorage.setItem(SAVED_CITY_KEY, savedProfileCity);
+            localStorage.setItem(SAVED_VEHICLE_TYPE_KEY, normalizeVehicleType(authUser.preferred_vehicle_type));
+        }
+    } else if (authUser && getSavedConfirmedCity() && getSavedVehicleType()) {
+        scheduleProfilePreferenceSave();
+    }
+
     await resolveInitialLocationFlow();
 
     dropdown.addEventListener("change", async function(e) {
+        updatePageCityFoldSelection();
         if (e.target.value === "Other") {
             saveConfirmedCity("");
             saveVehicleType("");
@@ -3153,11 +4708,15 @@ async function init() {
         vehicleDropdown.addEventListener("change", function(e) {
             syncVehicleTypeSelection(e.target.value);
             if (currentVehicleType) {
-                renderServices(window.__currentCityServices || []);
+                renderServicesWithPremiumTransition(window.__currentCityServices || []);
             } else {
+                if (serviceMenuTransitionTimer) {
+                    clearTimeout(serviceMenuTransitionTimer);
+                    serviceMenuTransitionTimer = null;
+                }
                 showVehicleTypePrompt();
+                clearTransientBookingUi();
             }
-            clearTransientBookingUi();
         });
     }
 
@@ -3213,8 +4772,15 @@ function initFooterAccordions() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    initPopupCityFoldMenu();
+    initPopupServiceFoldMenu();
+    initPageFoldMenus();
     init();
     initFooterAccordions();
+});
+
+window.addEventListener("kwikkwash:profile-updated", () => {
+    renderSavedAddressSuggestions();
 });
 
 window.scrollToBooking = function() {
@@ -3224,10 +4790,8 @@ window.scrollToBooking = function() {
     });
 };
 
-window.openBooking = openBooking;
 window.openTermsPopup = openTermsPopup;
 window.closeTermsPopup = closeTermsPopup;
-window.generateCaptcha = generateCaptcha;
 window.selectSlot = selectSlot;
 window.closeSuccessPopup = closeSuccessPopup;
 window.downloadPopup = downloadPopup;
@@ -3245,9 +4809,48 @@ window.showBookingConfirmPopup = showBookingConfirmPopup;
 window.closeConfirmPopup = closeConfirmPopup;
 window.closeRangeConfirmPopup = closeRangeConfirmPopup;
 window.proceedToBooking = proceedToBooking;
+window.reverseGeocodeLocation = reverseGeocodeLocation;
 
 
 
 
 
 
+
+
+/* Visibility-aware decorative animations */
+function setupKwikkwashAnimationVisibility() {
+    const scrollRoot = document.documentElement;
+    let scrollIdleTimer = null;
+    const onScroll = () => {
+        if (!scrollRoot.classList.contains("kwa-scroll-active")) {
+            scrollRoot.classList.add("kwa-scroll-active");
+        }
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = setTimeout(() => {
+            scrollRoot.classList.remove("kwa-scroll-active");
+        }, 180);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    const intro = document.querySelector(".booking-intro"); let introStarted = false; const startIntro = () => { if (!intro || introStarted || document.hidden) return; const rect = intro.getBoundingClientRect(); if (rect.height <= 0 || rect.bottom <= 0 || rect.top >= window.innerHeight) return; introStarted = true; if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) return; const key = "kwikkwash_intro_last_played"; const now = Date.now(); const interval = 7 * 24 * 60 * 60 * 1000; const template = intro.querySelector(".kwa-intro-template"); if (!template?.content?.firstElementChild) return; try { const last = Number(localStorage.getItem(key) || 0); if (last > 0 && now >= last && now - last < interval) return; localStorage.setItem(key, String(now)); } catch (error) { return; } const fx = template.content.firstElementChild.cloneNode(true); fx.addEventListener("animationend", event => { if (event.target !== fx || event.animationName !== "kwaIntroLifetime") return; fx.remove(); intro.classList.remove("kwa-intro-playing"); }); intro.classList.add("kwa-intro-playing"); template.before(fx); };
+    const sync = () => { document.documentElement.classList.toggle("kwa-page-hidden", document.hidden); if (!document.hidden) startIntro(); };
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    if (intro && "IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(entries => {
+            const entry = entries[0];
+            intro.classList.toggle("kwa-offscreen", !entry.isIntersecting || entry.intersectionRect.height <= 0); if (entry.isIntersecting) startIntro();
+        });
+        observer.observe(intro);
+    }
+}
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", setupKwikkwashAnimationVisibility, { once: true });
+} else {
+    setupKwikkwashAnimationVisibility();
+}
+
+/* ===== KWIKKWASH NETWORK STATUS ===== */
+window.addEventListener("offline", () => showToast("You are offline. Check your internet connection."));
+window.addEventListener("online", () => showToast("Connection restored. You can continue."));
+document.addEventListener("DOMContentLoaded", () => { if (navigator.onLine === false) showToast("You are offline. Please reconnect."); });

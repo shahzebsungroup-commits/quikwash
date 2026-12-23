@@ -1,29 +1,38 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
     <meta charset="UTF-8">
-    <title>Kwikkwash Proclean - Premium Cleaning Services</title>
+    <title>Book Car &amp; Home Cleaning Services | Kwikkwash ProClean</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <meta name="description" content="Book Kwikkwash Proclean services online for doorstep car cleaning, detailing, ceramic coating, PPF, and premium care at your location.">
-    <meta name="robots" content="index,follow">
+    <meta name="description" content="Book Kwikkwash ProClean professional doorstep cleaning services with transparent pricing, live availability and convenient booking slots.">
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
     <link rel="canonical" href="https://kwikkwash.com/product/">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Kwikkwash Proclean - Premium Cleaning Services">
-    <meta property="og:description" content="Doorstep premium cleaning services including car wash, detailing, PPF, and ceramic coatings.">
+    <meta property="og:title" content="Book Car &amp; Home Cleaning Services | Kwikkwash ProClean">
+    <meta property="og:description" content="Choose your city, compare ProClean services and book professional doorstep cleaning online.">
     <meta property="og:url" content="https://kwikkwash.com/product/">
-    <meta property="og:site_name" content="Kwikkwash">
+    <meta property="og:site_name" content="Kwikkwash ProClean">
+    <meta property="og:locale" content="en_IN">
     <meta property="og:image" content="https://kwikkwash.com/washing.jpeg">
+    <meta property="og:image:alt" content="Book a Kwikkwash ProClean doorstep cleaning service">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Kwikkwash Proclean - Premium Cleaning Services">
-    <meta name="twitter:description" content="Doorstep premium cleaning services including car wash, detailing, PPF, and ceramic coatings.">
+    <meta name="twitter:title" content="Book Car &amp; Home Cleaning Services | Kwikkwash ProClean">
+    <meta name="twitter:description" content="Choose your city, compare ProClean services and book professional doorstep cleaning online.">
     <meta name="twitter:image" content="https://kwikkwash.com/washing.jpeg">
+    <meta name="twitter:image:alt" content="Book a Kwikkwash ProClean doorstep cleaning service">
+    <link rel="sitemap" type="application/xml" href="https://kwikkwash.com/sitemap.xml">
     <meta name="theme-color" content="#F6C84C">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" href="/favicon.ico">
-    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" type="image/png" href="../icon-192.png">
+    <link rel="apple-touch-icon" href="../icon-192.png">
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    
+    
+    
     
     <script>
         window.initMap = function() {
@@ -31,21 +40,88 @@
             console.log('Google Maps ready');
         };
 
-        (function loadGoogleMaps() {
-            const script = document.createElement('script');
-            script.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB82gWcx0dAeta4yTi7ZjmNjAa-CgC1aI0&libraries=places,geometry&callback=initMap&v=weekly';
-            script.async = true;
-            script.defer = true;
-            script.onerror = () => console.error('Google Maps failed to load');
-            document.head.appendChild(script);
+        (function () {
+            let pending = null;
+            let attempt = 0;
+            const isReady = () => Boolean(window.google?.maps?.Map && window.google?.maps?.Geocoder && window.google?.maps?.places?.SearchBox);
+            window.kwikkwashLoadGoogleMaps = function () {
+                if (isReady()) return Promise.resolve(true);
+                if (pending) return pending;
+                pending = new Promise(resolve => {
+                    const script = document.createElement("script");
+                    const callbackName = "kwikkwashMapsReady" + (++attempt);
+                    const baseUrl = "https://maps.googleapis.com/maps/api/js?key=AIzaSyB82gWcx0dAeta4yTi7ZjmNjAa-CgC1aI0&libraries=places,geometry&callback=initMap&v=weekly";
+                    let settled = false;
+                    const finish = success => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        if (success) window.googleMapsReady = true;
+                        else script.remove();
+                        window[callbackName] = () => {};
+                        resolve(success);
+                    };
+                    const timer = setTimeout(() => finish(false), 15000);
+                    window[callbackName] = () => finish(isReady());
+                    script.src = baseUrl.replace("callback=initMap", "callback=" + callbackName);
+                    script.async = true;
+                    script.onerror = () => finish(false);
+                    document.head.appendChild(script);
+                }).finally(() => { pending = null; });
+                return pending;
+            };
         })();
     </script>
     
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     
-    <link rel="stylesheet" href="style.css">
+    
+    <link rel="stylesheet" href="style.css?v=20261223-ui-polish-r6">
+<link rel="stylesheet" href="auth.css?v=20261223-ui-polish-r6">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": "https://kwikkwash.com/product/#webpage",
+          "url": "https://kwikkwash.com/product/",
+          "name": "Book Car & Home Cleaning Services | Kwikkwash ProClean",
+          "description": "Choose a city, compare available ProClean services and book professional doorstep cleaning.",
+          "isPartOf": { "@id": "https://kwikkwash.com/#website" },
+          "about": { "@id": "https://kwikkwash.com/#cleaning-service" },
+          "inLanguage": "en-IN"
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Kwikkwash ProClean",
+              "item": "https://kwikkwash.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Book Cleaning Services",
+              "item": "https://kwikkwash.com/product/"
+            }
+          ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://kwikkwash.com/product/#booking-service",
+          "name": "Kwikkwash ProClean Booking Service",
+          "url": "https://kwikkwash.com/product/",
+          "provider": { "@id": "https://kwikkwash.com/#organization" },
+          "serviceType": "Professional doorstep cleaning",
+          "areaServed": ["Rampur", "Moradabad"]
+        }
+      ]
+    }
+    </script>
 </head>
-<body class="app-loading">
+<body class="app-loading direct-booking" data-kwa-page="product">
     <div id="appLoader" class="app-loader" aria-live="polite">
         <div class="app-loader-orbit">
             <div class="app-loader-ring ring-one"></div>
@@ -68,53 +144,183 @@
             </div>
         </div>
         <div class="app-loader-copy">
-            <p class="app-loader-title">Preparing your city view</p>
-            <p class="app-loader-subtitle">Loading locations and nearby services...</p>
+            <p class="app-loader-brand">Kwikkwash ProClean</p>
+            <p class="app-loader-title">Preparing your premium clean</p>
+            <p class="app-loader-subtitle">Personalizing locations and services...</p>
         </div>
     </div>
 
     <div id="cityTopBar" class="city-topbar"></div>
 
-    <section id="landing" class="hero">
-        <video class="heroVideo" autoplay muted loop playsinline>
-            <source src="assets/hero-bg.mp4" type="video/mp4">
-        </video>
-        <img src="assets/hero-bg.jpg" alt="Kwikkwash" class="heroImg">
-        
-        <div class="heroOverlay">
-            <h1>Kwikkwash Proclean</h1>
-            <p class="tagline">Professional cleaning services at your doorstep</p>
-
-            <div class="features">
-                <div><span><i class="fas fa-shield-alt" aria-hidden="true"></i></span> Paint Protection Film (PPF)</div>
-                <div><span><i class="fas fa-gem" aria-hidden="true"></i></span> Ceramic Coatings</div>
-                <div><span>🚗</span> Car Cleaning</div>
-                <div><span>🛋</span> Sofa Cleaning</div>
-                <div><span>✨</span> Premium Quality</div>
+    <main id="booking-form">
+        <div id="kwaProductAccountSlot" class="kwa-product-account-slot" aria-label="Account access"></div>
+        <header class="booking-intro">
+            <div class="booking-intro-card">
+                <template class="kwa-intro-template"><div class="booking-intro-fx" aria-hidden="true">
+                    <span class="booking-phone-stage">
+                        <span class="booking-phone-device">
+                            <span class="booking-phone-speaker"></span>
+                            <span class="booking-phone-screen">
+                                <span class="booking-phone-brand">
+                                    <i class="fas fa-droplet"></i>
+                                    <strong>KWIKKWASH</strong>
+                                    <small>PRO CLEAN</small>
+                                </span>
+                                <span class="booking-phone-service">Doorstep Cleaning</span>
+                                <span class="booking-phone-slot"><i class="far fa-clock"></i> Today &middot; 10:30</span>
+                                <span class="booking-phone-button">Book now</span>
+                                <span class="booking-phone-confirm">
+                                    <i class="fas fa-check"></i>
+                                    <strong>KWIKKWASH</strong>
+                                    <small>Booking confirmed</small>
+                                </span>
+                            </span>
+                        </span>
+                        <span class="booking-phone-caption">
+                            <strong>Kwikkwash</strong>
+                            <small>Booking confirmed</small>
+                        </span>
+                    </span>
+                    <span class="booking-map-stage">
+                        <span class="booking-map-card">
+                            <span class="booking-map-viewport">
+                                <span class="booking-map-grid"></span>
+                                <svg class="booking-map-roads" viewBox="0 0 190 68" preserveAspectRatio="none">
+                                    <path class="map-road-major" d="M-8 56 C30 42 50 47 82 27 S142 12 202 20"></path>
+                                    <path class="map-road-major" d="M28 -8 C31 15 44 28 66 42 S112 63 125 76"></path>
+                                    <path class="map-road-minor" d="M-4 18 C35 22 58 13 91 9 S153 14 196 2"></path>
+                                    <path class="map-road-minor" d="M77 -5 C76 16 85 36 101 47 S146 58 194 52"></path>
+                                    <path class="map-road-minor" d="M6 66 C29 57 48 55 66 59 S104 72 143 63"></path>
+                                </svg>
+                                <svg class="booking-map-route" viewBox="0 0 190 68" preserveAspectRatio="none">
+                                    <path d="M22 50 C54 50 57 18 92 25 S137 54 166 16"></path>
+                                </svg>
+                                <span class="booking-map-start"><i class="fas fa-mobile-screen-button"></i></span>
+                                <span class="booking-map-destination"><i class="fas fa-location-dot"></i></span>
+                            </span>
+                            <span class="booking-map-status"><i class="fas fa-check"></i> Location confirmed</span>
+                        </span>
+                    </span>
+                    <span class="booking-clean-sweep"></span>
+                    <span class="booking-clean-track">
+                        <span class="booking-clean-trail"></span>
+                        <span class="booking-clean-pad">
+                            <span class="booking-clean-cloth"></span>
+                            <span class="booking-water-drop booking-water-one"></span>
+                            <span class="booking-water-drop booking-water-two"></span>
+                            <span class="booking-water-drop booking-water-three"></span>
+                            <span class="booking-water-drop booking-water-four"></span>
+                            <span class="booking-water-drop booking-water-five"></span>
+                            <span class="booking-water-drop booking-water-six"></span>
+                            <span class="booking-water-drop booking-water-seven"></span>
+                            <span class="booking-water-drop booking-water-eight"></span>
+                            <span class="booking-water-drop booking-water-nine"></span>
+                            <span class="booking-water-drop booking-water-ten"></span>
+                            <span class="booking-foam booking-foam-one"></span>
+                            <span class="booking-foam booking-foam-two"></span>
+                            <span class="booking-foam booking-foam-three"></span>
+                            <span class="booking-foam booking-foam-four"></span>
+                            <span class="booking-foam booking-foam-five"></span>
+                            <span class="booking-foam booking-foam-six"></span>
+                            <span class="booking-foam booking-foam-seven"></span>
+                            <span class="booking-foam booking-foam-eight"></span>
+                            <span class="booking-foam booking-foam-nine"></span>
+                            <span class="booking-foam booking-foam-ten"></span>
+                            <span class="booking-foam booking-foam-eleven"></span>
+                            <span class="booking-foam booking-foam-twelve"></span>
+                            <span class="booking-foam booking-foam-thirteen"></span>
+                            <span class="booking-foam booking-foam-fourteen"></span>
+                            <span class="booking-foam booking-foam-fifteen"></span>
+                            <span class="booking-foam booking-foam-sixteen"></span>
+                            <span class="booking-foam booking-foam-seventeen"></span>
+                            <span class="booking-foam booking-foam-eighteen"></span>
+                        </span>
+                    </span>
+                    <span class="booking-vacuum-track">
+                        <span class="booking-vacuum-trail">
+                            <span class="booking-trail-particle booking-trail-particle-one"></span>
+                            <span class="booking-trail-particle booking-trail-particle-two"></span>
+                            <span class="booking-trail-particle booking-trail-particle-three"></span>
+                            <span class="booking-trail-particle booking-trail-particle-four"></span>
+                            <span class="booking-trail-particle booking-trail-particle-five"></span>
+                            <span class="booking-trail-particle booking-trail-particle-six"></span>
+                            <span class="booking-trail-particle booking-trail-particle-seven"></span>
+                            <span class="booking-trail-particle booking-trail-particle-eight"></span>
+                        </span>
+                        <span class="booking-vacuum-pull">
+                            <span class="booking-suction-particle booking-suction-particle-one"></span>
+                            <span class="booking-suction-particle booking-suction-particle-two"></span>
+                            <span class="booking-suction-particle booking-suction-particle-three"></span>
+                            <span class="booking-suction-particle booking-suction-particle-four"></span>
+                            <span class="booking-suction-particle booking-suction-particle-five"></span>
+                            <span class="booking-suction-particle booking-suction-particle-six"></span>
+                            <span class="booking-suction-particle booking-suction-particle-seven"></span>
+                            <span class="booking-suction-particle booking-suction-particle-eight"></span>
+                        </span>
+                        <span class="booking-vacuum-nozzle"></span>
+                    </span>
+                    <span class="booking-bike-road"></span>
+                    <span class="booking-rider-track">
+                        <span class="booking-rider-wrap">
+                            <span class="booking-rider-speedlines"></span>
+                            <span class="booking-rider-headlight"></span>
+                            <span class="booking-service-rider"></span>
+                        </span>
+                    </span>
+                    <span class="booking-doorstep-target">
+                        <span class="booking-doorstep-label">Doorstep</span>
+                        <span class="booking-doorstep-ring"></span>
+                        <span class="booking-doorstep-pin"><i class="fas fa-house"></i></span>
+                    </span>
+                    <span class="booking-glint booking-glint-one">✦</span>
+                    <span class="booking-glint booking-glint-two">✦</span>
+                    <span class="booking-glint booking-glint-three">✦</span>
+                    <span class="booking-glint booking-glint-four">✦</span>
+                </div>
+                </template><div class="booking-intro-content">
+                    <p class="booking-eyebrow">Professional doorstep cleaning</p>
+                    <h1>Book Car &amp; Home Cleaning Services</h1>
+                    <p class="booking-description">Choose your city and ProClean service to view live availability, transparent pricing and convenient booking slots.</p>
+                </div>
             </div>
-
-            <button class="aiBtn" onclick="openBooking()">
-                <span>Book Now</span>
-            </button>
-
-            <p class="subtext">Get sparkling clean results with our expert team</p>
-        </div>
-    </section>
-
-        <section id="booking-form">
+        </header>
         <div class="container">
             <div class="services-panel">
                 <div class="city-section">
                     <div class="city-selector">
-                        <select id="cityDropdown" class="city-select"></select>
+                        <div id="pageCityFold" class="service-fold-selector city-fold-selector page-fold-selector page-city-fold">
+                            <button
+                                id="pageCityTrigger"
+                                class="service-fold-trigger"
+                                type="button"
+                                aria-expanded="false"
+                                aria-controls="pageCityPanel">
+                                <span id="pageCityLabel" class="service-fold-trigger-label">Select city</span>
+                                <span class="service-fold-trigger-icon" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+                            </button>
+                            <div id="pageCityPanel" class="service-fold-panel city-fold-panel" aria-label="Available cities"></div>
+                        </div>
                         <input type="text" id="otherCityInput" placeholder="Enter your city" style="display:none;">
-                        <select id="vehicleTypeDropdown" class="city-select"></select>
+                        <div id="pageServiceFold" class="service-fold-selector page-fold-selector page-service-fold">
+                            <button
+                                id="pageServiceTrigger"
+                                class="service-fold-trigger"
+                                type="button"
+                                aria-expanded="false"
+                                aria-controls="pageServicePanel">
+                                <span id="pageServiceLabel" class="service-fold-trigger-label">ProClean service for?</span>
+                                <span class="service-fold-trigger-icon" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+                            </button>
+                            <div id="pageServicePanel" class="service-fold-panel" aria-label="ProClean service groups"></div>
+                        </div>
+                        <select id="cityDropdown" class="city-select page-fold-native" aria-label="Select city" tabindex="-1"></select>
+                        <select id="vehicleTypeDropdown" class="city-select page-fold-native" aria-label="Select ProClean service" tabindex="-1"></select>
                     </div>
                 </div>
 
                 <h2 class="section-header">
                     <span class="header-icon"></span>
-                    Select Services
+                    Select a Service
                     <span id="service-count" class="slot-count">0 selected</span>
                 </h2>
                 
@@ -129,7 +335,7 @@
                     </div>
 
                     <div class="total-row discount" id="discountRow" style="display: none;">
-                        <span><i class="fas fa-ticket-alt"></i> Firstbook Discount</span>
+                        <span><i class="fas fa-ticket-alt"></i> Welcome offer</span>
                         <span>-Rs <span id="discount">0.00</span></span>
                     </div>
                     <div class="total-row final">
@@ -159,7 +365,14 @@
                 </div>
             </div>
         </div>
-    </section>
+    </main>
+
+    <nav class="proclean-return" aria-label="Back to Kwikkwash ProClean homepage">
+        <a href="../index.html" class="proclean-return-link">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            <span>Back to Kwikkwash ProClean</span>
+        </a>
+    </nav>
 
     <footer class="site-footer" id="about-us">
         <div class="footer-wrap">
@@ -168,9 +381,9 @@
                 <div class="about-content">
                     <div class="accordion-inner">
                         <p>
-                            Welcome to <strong>KWIKKWASH.COM</strong>, your trusted doorstep car washing service.
-                            We make car care convenient, efficient, and eco-conscious by bringing premium cleaning
-                            directly to your location.
+                            Welcome to <strong>Kwikkwash ProClean</strong>, your trusted doorstep cleaning partner.
+                            From professional car care to everyday home cleaning, we bring trained teams, modern
+                            equipment, and dependable service directly to your location.
                         </p>
 
                         <h3>Why Choose Us?</h3>
@@ -178,8 +391,8 @@
                             <article class="about-card">
                                 <h4>Convenience at Your Doorstep</h4>
                                 <p>
-                                    No need to drive to a car wash. We serve your vehicle at home, office, or any
-                                    preferred location.
+                                    Choose the service you need and let our trained team come to your home, office,
+                                    or preferred location.
                                 </p>
                             </article>
 
@@ -210,15 +423,15 @@
                             <article class="about-card">
                                 <h4>Flexible Scheduling</h4>
                                 <p>
-                                    Book when it suits your routine. From quick exterior cleaning to full detailing,
-                                    we fit into your day, not the other way around.
+                                    Book when it suits your routine. From car detailing to home-care cleaning,
+                                    ProClean is designed to fit into your day.
                                 </p>
                             </article>
                         </div>
 
                         <p>
-                            Whether you need a quick wash or a complete detail, KWIKKWASH.COM has you covered with
-                            dependable doorstep service.
+                            Whether it is your car, sofa, mattress, or water tank, Kwikkwash ProClean is being built
+                            as one dependable destination for professional doorstep cleaning.
                         </p>
 
                         <h3>Our Commitment to Quality</h3>
@@ -229,8 +442,8 @@
 
                         <h3>Join Our Growing Family</h3>
                         <p>
-                            We are more than a car wash service. We are your everyday partner in keeping your vehicle
-                            clean, protected, and road-ready.
+                            We are growing beyond car care to become your everyday partner for cleaner vehicles,
+                            fresher homes, and easier maintenance.
                         </p>
                     </div>
                 </div>
@@ -241,6 +454,14 @@
                 <section class="faq-section">
                     <div class="accordion-inner">
                         <div class="faq-list">
+                            <details class="faq-item">
+                                <summary>Which ProClean services can I book?</summary>
+                                <p>
+                                    Car-care services are currently available for booking. Sofa, mattress, and water
+                                    tank cleaning are shown as previews and will be enabled after launch.
+                                </p>
+                            </details>
+
                             <details class="faq-item">
                                 <summary>What should I provide at the time of service?</summary>
                                 <p>
@@ -347,15 +568,31 @@
     <div id="locationPopup" class="location-popup">
         <div class="location-popup-content">
             <div class="location-popup-header">
-                <div class="location-popup-badge">City setup</div>
-                <h3><i class="fas fa-city"></i> Select Your City</h3>
+                <div class="location-progress" aria-label="Booking progress">
+                    <span class="location-progress-step is-active" data-progress-step="city"><i class="fas fa-location-dot"></i> City</span>
+                    <span class="location-progress-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                    <span class="location-progress-step" data-progress-step="service"><i class="fas fa-sparkles"></i> Service</span>
+                    <span class="location-progress-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                    <span class="location-progress-step" data-progress-step="continue"><i class="fas fa-check"></i> Continue</span>
+                </div>
             </div>
             <div class="location-popup-body">
-                <p>Choose your city to see the right services, scheduling options, and availability.</p>
-                <p class="location-popup-note">You need to confirm a city before continuing.</p>
+                <p>Select your city, then choose a cleaning service.</p>
             </div>
             <div class="location-popup-form">
-                <select id="locationPopupCitySelect" class="city-select" aria-label="Select city">
+                <div id="locationPopupCityFold" class="service-fold-selector city-fold-selector">
+                    <button
+                        id="locationPopupCityTrigger"
+                        class="service-fold-trigger"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="locationPopupCityPanel">
+                        <span id="locationPopupCityLabel" class="service-fold-trigger-label">Select city</span>
+                        <span class="service-fold-trigger-icon" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+                    </button>
+                    <div id="locationPopupCityPanel" class="service-fold-panel city-fold-panel" aria-label="Available cities"></div>
+                </div>
+                <select id="locationPopupCitySelect" class="city-select city-fold-native" aria-label="Select city" tabindex="-1">
                     <option value="">Select city</option>
                 </select>
                 <input
@@ -365,13 +602,26 @@
                     placeholder="Enter your city name"
                     style="display:none;"
                     aria-label="Enter other city">
-                <select id="locationPopupVehicleTypeSelect" class="city-select" aria-label="Select vehicle type">
-                    <option value="">Select vehicle type</option>
+                <div id="locationPopupServiceFold" class="service-fold-selector">
+                    <button
+                        id="locationPopupServiceTrigger"
+                        class="service-fold-trigger"
+                        type="button"
+                        disabled
+                        aria-expanded="false"
+                        aria-controls="locationPopupServicePanel">
+                        <span id="locationPopupServiceLabel" class="service-fold-trigger-label">ProClean service for?</span>
+                        <span class="service-fold-trigger-icon" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+                    </button>
+                    <div id="locationPopupServicePanel" class="service-fold-panel" aria-label="ProClean service groups"></div>
+                </div>
+                <select id="locationPopupVehicleTypeSelect" class="city-select service-fold-native" aria-label="Select ProClean service" tabindex="-1">
+                    <option value="">Select ProClean service</option>
                 </select>
-                <p id="locationPopupError" class="location-popup-error" style="display:none;">Please select a city and vehicle type to continue.</p>
+                <p id="locationPopupError" class="location-popup-error" style="display:none;">Please select a city and ProClean service to continue.</p>
             </div>
             <div class="location-popup-actions">
-                <button id="confirmCitySelectionBtn" class="confirm-btn confirm" type="button">
+                <button id="confirmCitySelectionBtn" class="confirm-btn confirm" type="button" disabled>
                     <i class="fas fa-check"></i> Continue
                 </button>
             </div>
@@ -499,7 +749,7 @@
 
     <a
         class="whatsapp-float"
-        href="https://wa.me/919084669219?text=Hi%20!!"
+        href="https://wa.me/916293939362?text=Hi%20!!"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
@@ -508,7 +758,8 @@
         <i class="fab fa-whatsapp" aria-hidden="true"></i>
     </a>
 
-    <script src="script.js"></script>
+<script src="auth.js?v=20261223-ui-polish-r6"></script>
+    <script src="script.js?v=20261223-ui-polish-r6"></script>
 </body>
 </html>
 
