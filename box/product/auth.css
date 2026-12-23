@@ -1142,3 +1142,51 @@ body.kwa-drawer-open { overflow: hidden; }
 .kwa-gold-checkout-mini {display:grid;place-items:center;min-width:0}
 .kwa-gold-checkout-mini .kwa-mini-gold-card {width:40px}
 @media(max-width:360px){.kwa-gold-card-facts small{font-size:7px}.kwa-gold-card-facts strong{font-size:9px}.kwa-profile-membership .kwa-gold-card-facts{gap:5px;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}.kwa-gold-checkout-card{grid-template-columns:36px minmax(0,1fr) auto;gap:7px}.kwa-gold-checkout-mini .kwa-mini-gold-card{width:34px}}
+
+/* R6: profile-only Gold card beside customer name; independent accessible controls. */
+.kwa-profile-block.has-gold .kwa-profile-gold-header {
+    --kwa-avatar-size:48px;
+    --kwa-mini-card-width:76.12px;
+    display:flex;align-items:center;gap:8px;cursor:default;
+}
+.kwa-profile-gold-header .kwa-profile-details-trigger {
+    position:relative;display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;
+    padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;
+}
+.kwa-profile-gold-header .kwa-profile-badge-avatar {flex:none;width:var(--kwa-avatar-size);height:var(--kwa-avatar-size)}
+.kwa-profile-gold-header .kwa-profile-badge-copy {display:block;min-width:0;overflow:hidden}
+.kwa-profile-gold-header .kwa-profile-badge-copy .kwa-eyebrow {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kwa-profile-gold-header .kwa-profile-name {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:15px;font-weight:700;line-height:1.25}
+.kwa-profile-gold-header .kwa-profile-verification {display:block;margin-top:3px;color:#9ee5b2;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kwa-profile-gold-header .kwa-profile-mini-gold {position:relative;inset:auto;flex:none;width:var(--kwa-mini-card-width);height:var(--kwa-avatar-size);z-index:1;border-radius:7px;transition:transform .15s ease}
+.kwa-profile-gold-header .kwa-profile-mini-gold>.kwa-mini-gold-card {width:100%;height:100%;aspect-ratio:85.6 / 53.98;border-radius:7px}
+.kwa-profile-gold-header .kwa-mini-gold-chip {left:7px;top:8px;width:13px;height:10px}
+.kwa-profile-gold-header .kwa-mini-gold-card b {top:8px;right:6px;font-size:9px}
+.kwa-profile-gold-header .kwa-mini-gold-card i {left:7px;bottom:9px;width:30px}
+.kwa-profile-gold-header .kwa-profile-chevron-button {margin-left:auto;flex:none;display:grid;place-items:center;width:19px;height:32px;padding:0;border:0;background:transparent;cursor:pointer}
+.kwa-profile-block.has-gold .kwa-profile-gold-header .kwa-profile-chevron {margin:0;justify-self:center}
+.kwa-profile-gold-header .kwa-profile-chevron-button[aria-expanded="true"] .kwa-profile-chevron {transform:rotate(180deg)}
+.kwa-profile-gold-header .kwa-profile-edit {position:relative;inset:auto;flex:none}
+.kwa-profile-gold-header button:focus-visible {outline:2px solid #f6c84c;outline-offset:2px}
+.kwa-profile-block .kwa-profile-summary[hidden] {display:none!important}
+.kwa-profile-gold-header .kwa-profile-mini-gold.is-hint .kwa-mini-gold-card {animation:kwaMiniGoldHint 1.15s ease-in-out 2}
+.kwa-profile-gold-header .kwa-profile-mini-gold:active {transform:scale(.94)}
+@keyframes kwaMiniGoldHint {
+    0%,100% {transform:scale(1);box-shadow:0 0 0 2px rgba(246,200,76,.2),0 2px 7px rgba(0,0,0,.32)}
+    50% {transform:scale(1.035);box-shadow:0 0 0 2px rgba(255,224,130,.5),0 0 12px rgba(246,200,76,.45)}
+}
+@media(max-width:620px) {
+    .kwa-profile-block.has-gold .kwa-profile-gold-header {--kwa-avatar-size:44px;--kwa-mini-card-width:69.77px;gap:7px}
+}
+@media(max-width:360px) {
+    .kwa-profile-block.has-gold .kwa-profile-gold-header {--kwa-avatar-size:40px;--kwa-mini-card-width:63.43px;gap:5px}
+    .kwa-profile-gold-header .kwa-profile-details-trigger {gap:5px}
+    .kwa-profile-gold-header .kwa-profile-name {font-size:14px}
+    .kwa-profile-gold-header .kwa-profile-chevron-button {width:15px}
+    .kwa-profile-gold-header .kwa-mini-gold-card b {font-size:8px;right:5px}
+}
+@media(prefers-reduced-motion:reduce) {
+    .kwa-profile-gold-header .kwa-profile-mini-gold.is-hint .kwa-mini-gold-card {animation:none}
+    .kwa-profile-gold-header .kwa-profile-mini-gold,.kwa-profile-gold-header .kwa-profile-chevron {transition:none}
+    .kwa-profile-gold-header .kwa-profile-mini-gold:active {transform:none}
+}

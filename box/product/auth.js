@@ -1678,6 +1678,21 @@
         const profileGoldCard = goldMember ? membershipMarkup(walletData.membership, true, null) : "";
         drawerBody().innerHTML = `
             <section class="kwa-profile-block ${profileGoldCard ? "has-gold" : ""}">
+                ${profileGoldCard ? `<div class="kwa-profile-badge kwa-profile-gold-header">
+                    <span class="kwa-profile-badge-glow" aria-hidden="true"></span>
+                    <button id="kwaToggleProfileDetails" class="kwa-profile-details-trigger" type="button" aria-controls="kwaProfileDetails" aria-expanded="false">
+                        <span class="kwa-avatar kwa-profile-badge-avatar">${avatarContent()}<span class="kwa-profile-online" aria-label="Active account"></span></span>
+                        <span class="kwa-profile-badge-copy">
+                            <span class="kwa-eyebrow kwa-profile-gold-status"><i class="fas fa-crown"></i> GOLD MEMBER</span>
+                            <span class="kwa-profile-name">${escapeHtml(state.user.name || "Your account")}</span>
+                            <span class="kwa-profile-verification"><i class="fas fa-circle-check"></i> ${state.user.phone_verified ? "Verified mobile" : "Account active"}</span>
+                        </span>
+                    </button>
+                    <button id="kwaToggleGoldCard" class="kwa-profile-mini-gold is-hint" type="button" aria-label="Show Gold membership card" aria-controls="kwaProfileGoldCard" aria-expanded="false" title="Show or hide your Gold card">${miniGoldCardMarkup()}</button>
+                    <button id="kwaProfileDetailsChevron" class="kwa-profile-chevron-button" type="button" aria-label="Show profile details" aria-controls="kwaProfileDetails" aria-expanded="false"><i class="fas fa-chevron-down kwa-profile-chevron" aria-hidden="true"></i></button>
+                    <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>
+                </div>
+                <div id="kwaProfileDetails" class="kwa-profile-summary" hidden>` : `
                 <details class="kwa-profile-details">
                     <summary class="kwa-profile-badge">
                         <div class="kwa-profile-badge-glow"></div>
@@ -1689,15 +1704,14 @@
                         </div>
                         <i class="fas fa-chevron-down kwa-profile-chevron" aria-hidden="true"></i>
                     </summary>
-                    <div class="kwa-profile-summary">
+                    <div class="kwa-profile-summary">`}
                         <div><i class="fas fa-mobile-screen"></i><span><small>Mobile</small><strong>${escapeHtml(state.user.phone || "Not added")}</strong></span></div>
                         <div><i class="fas fa-car-side"></i><span><small>Saved selection</small><strong>${escapeHtml(preferenceLabel || "Choose city and vehicle")}</strong></span></div>
                         <div><i class="fas fa-location-dot"></i><span><small>Address</small><strong>${escapeHtml(defaultAddress?.address || "Add your address")}</strong></span></div>
                         <div><i class="fas fa-handshake-angle"></i><span><small>Service readiness</small><strong>${escapeHtml(readinessConsents.length ? readinessConsents.join(" · ") : "Confirm during service selection")}</strong></span></div>
                     </div>
-                </details>
-                ${profileGoldCard ? `<button id="kwaToggleGoldCard" class="kwa-profile-mini-gold" type="button" aria-label="Show Gold membership card" aria-controls="kwaProfileGoldCard" aria-expanded="false" title="Show or hide your Gold card">${miniGoldCardMarkup()}</button>` : ""}
-                <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>
+                ${profileGoldCard ? "" : `</details>
+                <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>`}
             </section>
             ${profileGoldCard ? `<section id="kwaProfileGoldCard" class="kwa-profile-membership" aria-label="Your Gold membership" hidden>${profileGoldCard}</section>` : ""}
             ${walletMarkup(walletData)}
@@ -1732,13 +1746,53 @@
             </div>
             <button id="kwaDeleteAccount" class="kwa-delete-account" type="button"><i class="fas fa-trash-can"></i> Delete account</button>
         `;
+        const profileDetails = document.getElementById("kwaProfileDetails");
+        const detailTrigger = document.getElementById("kwaToggleProfileDetails");
+        const detailChevron = document.getElementById("kwaProfileDetailsChevron");
+        const toggleProfileDetails = () => {
+            if (!profileDetails) return;
+            profileDetails.hidden = !profileDetails.hidden;
+            const expanded = !profileDetails.hidden;
+            detailTrigger?.setAttribute("aria-expanded", String(expanded));
+            detailChevron?.setAttribute("aria-expanded", String(expanded));
+            detailChevron?.setAttribute("aria-label", expanded ? "Hide profile details" : "Show profile details");
+        };
+        detailTrigger?.addEventListener("click", toggleProfileDetails);
+        detailChevron?.addEventListener("click", toggleProfileDetails);
+
         const miniGold = document.getElementById("kwaToggleGoldCard");
+        let goldAnimation = null;
         miniGold?.addEventListener("click", () => {
             const card = document.getElementById("kwaProfileGoldCard");
             if (!card) return;
-            card.hidden = !card.hidden;
-            miniGold.setAttribute("aria-expanded", String(!card.hidden));
-            miniGold.setAttribute("aria-label", card.hidden ? "Show Gold membership card" : "Hide Gold membership card");
+            const open = miniGold.getAttribute("aria-expanded") !== "true";
+            const fromHeight = card.hidden ? 0 : card.getBoundingClientRect().height;
+            const fromOpacity = card.hidden ? 0 : Number(getComputedStyle(card).opacity);
+            goldAnimation?.cancel();
+            goldAnimation = null;
+            miniGold.classList.remove("is-hint");
+            miniGold.setAttribute("aria-expanded", String(open));
+            miniGold.setAttribute("aria-label", open ? "Hide Gold membership card" : "Show Gold membership card");
+            card.hidden = false;
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof card.animate !== "function") {
+                card.style.removeProperty("overflow");
+                card.hidden = !open;
+                return;
+            }
+            const toHeight = open ? card.getBoundingClientRect().height : 0;
+            card.style.overflow = "hidden";
+            const animation = card.animate(
+                [{height: fromHeight + "px", opacity: fromOpacity}, {height: toHeight + "px", opacity: open ? 1 : 0}],
+                {duration: 210, easing: "ease-out", fill: "both"}
+            );
+            goldAnimation = animation;
+            animation.onfinish = () => {
+                if (goldAnimation !== animation) return;
+                card.hidden = !open;
+                card.style.removeProperty("overflow");
+                goldAnimation = null;
+                animation.cancel();
+            };
         });
         document.getElementById("kwaEditProfile").addEventListener("click", () => {
             renderProfileCompletion({ inDrawer: true });

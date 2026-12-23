@@ -7683,3 +7683,6 @@ html .booking-intro:not(.kwa-intro-playing) .booking-intro-card { padding-bottom
 .kwa-enhance-box .kwa-enhance-price>.kwa-quote-status {height:100%;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(246,200,76,.2);border-radius:12px;background:rgba(246,200,76,.055);box-sizing:border-box}
 .kwa-gold-offer-saving {min-height:29px}
 @media(max-height:500px){.kwa-enhance-box .kwa-enhance-price{height:clamp(88px,27dvh,132px)}.kwa-enhance-box .kwa-enhance-actions{padding:6px 9px}.kwa-enhance-box .confirm-header h3{font-size:.94rem}}
+
+/* R6: clarify one-time Gold purchase and repeat savings. */
+.kwa-gold-offer-promise {grid-column:1/-1;font-size:.88rem;line-height:1.3;font-weight:800;color:#ffe17c}

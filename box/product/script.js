@@ -4122,7 +4122,8 @@ async function showEnhanceBookingPopup(base, addonsTask) {
         <div class="confirm-body">
             <label class="kwa-gold-offer ${canAdd ? "" : "is-unavailable"}">
                 <input type="checkbox" id="kwaChooseGold" ${canAdd ? "" : "disabled"}>
-                <span class="kwa-gold-offer-main"><small><i class="fas fa-crown"></i> KWIKKWASH GOLD</small><strong>${value > 0 ? (percent ? value + "%" : "₹" + value) + " OFF" : "Exclusive benefits"}</strong><span>On all eligible services</span></span>
+                <span class="kwa-gold-offer-promise">Pay Once. Save Every Time.</span>
+                <span class="kwa-gold-offer-main"><small><i class="fas fa-crown"></i> KWIKKWASH GOLD</small><strong>${value > 0 ? (percent ? value + "%" : "₹" + value) + " OFF" : "Exclusive benefits"}</strong><span>On every eligible booking</span></span>
                 <span class="kwa-gold-offer-value"><b>₹${Number(plan.price || 0).toLocaleString("en-IN")}</b><small>One-time fee${days > 0 ? ` · ${days} days` : ""}</small><span class="kwa-gold-offer-check"><span class="kwa-addon-add">+ Add Gold</span><span class="kwa-addon-added">✓ Added</span></span></span>
                 ${canAdd && saving > 0 ? `<span class="kwa-gold-offer-saving" data-kwa-gold-saving><i class="fas fa-check-circle"></i> Initial Gold quote: ₹${saving.toLocaleString("en-IN")} savings</span>` : ""}
                 ${!canAdd ? '<span class="kwa-gold-offer-saving">Gold pricing is currently unavailable.</span>' : ""}
