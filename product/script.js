@@ -640,6 +640,8 @@ async function fetchCheckoutQuote(membershipEnabled = checkoutMembershipEnabled,
             amount: subtotal,
             gst_amount: gst,
             service_code: selectedServices.map(service => service.code).join(","),
+            service_ids: selectedServices.map(service => service.id),
+            vehicle_category: selectedServices[0]?.vehicle_category || "",
             city: selectedCity || currentCity || "",
             partner_code: selectedServices[0]?.partner_code || "",
             membership_template_id: membershipEnabled ? checkoutMembershipTemplate?.template_id : null,
@@ -2394,7 +2396,10 @@ async function fetchServicesInternal(city) {
         for (const { p, services } of partnerResults) {
             for (let s of services) {
                 if (s.active === 1) {
-                    servicesMap[s.service_code] = {
+                    // KW03_STABLE_SERVICE_SELECTION
+                    if (!Number.isSafeInteger(Number(s.id)) || Number(s.id)<=0) throw new Error("Incomplete service catalog");
+                    servicesMap[s.id] = {
+                        service_code: s.service_code,
                         display_name: s.display_name || "",
                         price: s.price,
                         units: s.units,
@@ -2406,8 +2411,9 @@ async function fetchServicesInternal(city) {
             }
         }
 
-        const services = Object.entries(servicesMap).map(([code, data]) => ({
-            service_code: code,
+        const services = Object.entries(servicesMap).map(([id, data]) => ({
+            id: Number(id),
+            service_code: data.service_code,
             display_name: data.display_name,
             price: data.price,
             units: data.units,
@@ -2468,6 +2474,7 @@ function renderServices(services) {
         const div = document.createElement("article");
         div.className = `service-card`;
         div.setAttribute('data-code', service.service_code);
+        div.setAttribute('data-service-id', String(service.id));
         div.setAttribute('data-requirements', JSON.stringify(extractServiceRequirements(service.long_details)));
         
         const timeInHours = service.units ? (service.units * 10 / 60).toFixed(1) : 0;
@@ -2498,6 +2505,7 @@ function renderServices(services) {
                     <input type="checkbox" 
                         class="service-checkbox-input" 
                         data-code="${escapeBookingMarkup(service.service_code)}"
+                        data-service-id="${escapeBookingMarkup(service.id)}"
                         data-service-name="${escapeBookingMarkup(kwaServiceDisplayName(service))}" 
                         data-price="${escapeBookingMarkup(service.price)}"
                         data-units="${escapeBookingMarkup(service.units || '')}"
@@ -2573,8 +2581,8 @@ async function selectSingleService(card, checkbox) {
         return;
     }
 
-    const nextCode = checkbox.dataset.code;
-    const previousCode = selectedServices[0]?.code || "";
+    const nextCode = Number(checkbox.dataset.serviceId);
+    const previousCode = selectedServices[0]?.id || 0;
     const shouldShowUpdatedToast = Boolean(previousCode && previousCode !== nextCode);
 
     document.querySelectorAll(".service-checkbox-input").forEach(input => {
@@ -2600,12 +2608,15 @@ async function selectSingleService(card, checkbox) {
 
 function handleServiceSelection(e) {
     const code = e.target.dataset.code;
+    const id = Number(e.target.dataset.serviceId);
+    if(!Number.isSafeInteger(id)||id<=0){ showToast("Refresh the service catalog"); return; }
     const price = parseFloat(e.target.dataset.price);
     const units = e.target.dataset.units;
     const partnerCode = e.target.dataset.partnerCode || "";
 
     if (e.target.checked) {
         selectedServices = [{
+            id, vehicle_category: normalizeVehicleType(currentVehicleType),
             code, 
             price,
             units: units ? parseInt(units) : null,
@@ -2613,10 +2624,10 @@ function handleServiceSelection(e) {
             partner_code: partnerCode
         }];
 
-        document.querySelector(`.service-card[data-code="${code}"]`)?.classList.add('selected');
+        e.target.closest(".service-card")?.classList.add('selected');
     } else {
-        selectedServices = selectedServices.filter(s => s.code !== code);
-        document.querySelector(`.service-card[data-code="${code}"]`)?.classList.remove('selected');
+        selectedServices = selectedServices.filter(s => s.id !== id);
+        e.target.closest(".service-card")?.classList.remove('selected');
     }
 
     updateTotal();
@@ -3900,7 +3911,7 @@ function getBookingAddonContext() {
         city: city || currentCity || "",
         services,
         subtotal,
-        eligibilityKey: `${String(city || currentCity || "").trim().toLowerCase()}|${services.map(value => value.toLowerCase()).join(",")}`,
+        eligibilityKey: `${String(city || currentCity || "").trim().toLowerCase()}|${services.map(value => value.toLowerCase()).join(",")}|${selectedServices.map(s=>s.id).join(",")}|${selectedServices[0]?.vehicle_category||""}`,
     };
 }
 
@@ -4160,7 +4171,7 @@ async function showEnhanceBookingPopup(base, addonsTask) {
 
 }
 
-function isBookingMembershipQuoteValid(pricing, membershipEnabled = checkoutMembershipEnabled) { if (!pricing || checkoutQuoteCoinChoices.get(pricing) !== checkoutUseCoins) return false; const addons = Array.isArray(pricing.addons) ? pricing.addons : []; const ids = addons.map(item => String(item.addon_id)); if (ids.length !== checkoutAddonSelectedIds.size || new Set(ids).size !== ids.length || ids.some(id => !checkoutAddonSelectedIds.has(id))) return false; const prices = addons.map(item => Number(item.price ?? NaN)); const addonTotal = Number(pricing.addons_total ?? (addons.length ? NaN : 0)); if (prices.some(price => !Number.isFinite(price) || price < 0) || !Number.isFinite(addonTotal) || addonTotal < 0 || Math.abs(prices.reduce((sum,price)=>sum+price,0)-addonTotal) >= 0.01) return false;
+function isBookingMembershipQuoteValid(pricing, membershipEnabled = checkoutMembershipEnabled) { if (!pricing || !/^[a-f0-9]{64}$/.test(String(pricing.quote_revision||"")) || !Array.isArray(pricing.services) || pricing.services.length!==selectedServices.length || pricing.services.some((s,i)=>Number(s.id)!==selectedServices[i]?.id) || normalizeVehicleType(pricing.vehicle_category)!==selectedServices[0]?.vehicle_category) return false; if (!pricing || checkoutQuoteCoinChoices.get(pricing) !== checkoutUseCoins) return false; const addons = Array.isArray(pricing.addons) ? pricing.addons : []; const ids = addons.map(item => String(item.addon_id)); if (ids.length !== checkoutAddonSelectedIds.size || new Set(ids).size !== ids.length || ids.some(id => !checkoutAddonSelectedIds.has(id))) return false; const prices = addons.map(item => Number(item.price ?? NaN)); const addonTotal = Number(pricing.addons_total ?? (addons.length ? NaN : 0)); if (prices.some(price => !Number.isFinite(price) || price < 0) || !Number.isFinite(addonTotal) || addonTotal < 0 || Math.abs(prices.reduce((sum,price)=>sum+price,0)-addonTotal) >= 0.01) return false;
     if (!pricing || pricing.payable_total == null || pricing.payable_total === "" || !Number.isFinite(Number(pricing.payable_total)) || Number(pricing.payable_total) < 0) return false;
     const fee = Number(pricing.membership_price ?? 0);
     if (!Number.isFinite(fee) || fee < 0) return false;
@@ -4225,6 +4236,10 @@ async function showBookingConfirmPopupInternal(stage) {
                 <div class="confirm-detail-row">
                     <span class="confirm-label"><i class="fas fa-tools"></i> Services:</span>
                     <span class="confirm-value">${escapeBookingMarkup(serviceNames)}</span>
+                </div>
+                <div class="confirm-detail-row">
+                    <span class="confirm-label"><i class="fas fa-car"></i> Vehicle:</span>
+                    <span class="confirm-value">${escapeBookingMarkup(pricing.vehicle_category || formatVehicleTypeLabel(currentVehicleType))}</span>
                 </div>
                 <div class="confirm-detail-row">
                     <span class="confirm-label"><i class="fas fa-clock"></i> Arrival Window:</span>
@@ -4381,6 +4396,9 @@ async function submitBookingInternal() { const reviewedQuote = checkoutQuote; co
         city: city,
         partner_code: selectedServices[0]?.partner_code || "",
         service_code: serviceCodes,
+        service_ids: selectedServices.map(service => service.id),
+        vehicle_category: selectedServices[0]?.vehicle_category || "",
+        quote_revision: checkoutQuote?.quote_revision,
 booking_date: (() => {
     const d = new Date();
     if (window.__selectedSlot?.day === "tomorrow") {
@@ -4424,6 +4442,7 @@ booking_date: (() => {
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
+            if(res.status===409 || res.status===422) { resetCheckoutQuote(); closeConfirmPopup(); }
             showToast(typeof data.detail === "string" ? data.detail : (data.message || "Booking failed"));
             throw new Error("Booking failed");
         }

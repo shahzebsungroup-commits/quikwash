@@ -1342,9 +1342,10 @@
         }
     }
 
+    // KW03_BOOKING_HISTORY
     function bookingRowsMarkup(bookings, visibleCount) {
         return bookings.slice(0, visibleCount).map(booking => `
-            <article><div><strong>${escapeHtml(booking.booking_id)}</strong><small>${escapeHtml(booking.booking_date || "")}</small></div><span>${escapeHtml(booking.status || "pending")}</span></article>
+            <article><div><strong>${escapeHtml(booking.booking_id)}</strong><small>${escapeHtml(booking.booking_date || "")}</small><small>${escapeHtml(booking.service_display_name || booking.service_code || "")}</small>${booking.vehicle_category ? `<small>${escapeHtml(booking.vehicle_category)}</small>` : ""}</div><span>${escapeHtml(booking.status || "pending")}</span></article>
         `).join("");
     }
 
