@@ -1633,7 +1633,7 @@ function showServiceRequirementsPopup(serviceName, requirements = []) {
                     <h3><i class="fas fa-circle-exclamation"></i> Confirm Availability</h3>
                 </div>
                 <div class="confirm-body requirement-confirm-body">
-                    <p class="requirement-confirm-text">Please confirm availability before booking <strong>${serviceName}</strong>.</p>
+                    <p class="requirement-confirm-text">Please confirm availability before booking <strong>${escapeBookingMarkup(serviceName)}</strong>.</p>
                     <div class="requirement-checklist">
                         ${requirements.map((requirement, index) => `
                             <label class="requirement-item" for="requirementCheck${index}">
@@ -2395,6 +2395,7 @@ async function fetchServicesInternal(city) {
             for (let s of services) {
                 if (s.active === 1) {
                     servicesMap[s.service_code] = {
+                        display_name: s.display_name || "",
                         price: s.price,
                         units: s.units,
                         short_details: s.short_details,
@@ -2407,6 +2408,7 @@ async function fetchServicesInternal(city) {
 
         const services = Object.entries(servicesMap).map(([code, data]) => ({
             service_code: code,
+            display_name: data.display_name,
             price: data.price,
             units: data.units,
             short_details: data.short_details,
@@ -2424,6 +2426,11 @@ async function fetchServicesInternal(city) {
 
         return services;
     } catch (error) { const isOther = city === "Other" || String(city).startsWith("Other,"); const requestedCity = city === "Other" ? (currentCity || DEFAULT_CITY) : (isOther ? city.split(",")[1] : city); const actualCity = resolveKnownCityName(requestedCity) || requestedCity; if (isOther && actualCity !== DEFAULT_CITY) return fetchServices(DEFAULT_CITY); console.warn("Services temporarily unavailable"); throw error; }
+}
+
+// KW02B_CUSTOMER_DISPLAY_NAME
+function kwaServiceDisplayName(service) {
+    return String(service.display_name || "").trim() || String(service.service_code || "").replace(/_/g, " ");
 }
 
 function renderServices(services) {
@@ -2477,7 +2484,7 @@ function renderServices(services) {
                     </div>
                     
                     <div>
-                        <h3 class="service-name">${escapeBookingMarkup(service.service_code.replace(/_/g, ' '))}</h3>
+                        <h3 class="service-name">${escapeBookingMarkup(kwaServiceDisplayName(service))}</h3>
                         <div class="service-price">&#8377;${escapeBookingMarkup(service.price)}</div>
                         
                         ${service.units ? `
@@ -2490,7 +2497,8 @@ function renderServices(services) {
                     
                     <input type="checkbox" 
                         class="service-checkbox-input" 
-                        data-code="${escapeBookingMarkup(service.service_code)}" 
+                        data-code="${escapeBookingMarkup(service.service_code)}"
+                        data-service-name="${escapeBookingMarkup(kwaServiceDisplayName(service))}" 
                         data-price="${escapeBookingMarkup(service.price)}"
                         data-units="${escapeBookingMarkup(service.units || '')}"
                         data-partner-code="${escapeBookingMarkup(service.partner_code || '')}"
@@ -2499,7 +2507,7 @@ function renderServices(services) {
                 
                 <div class="service-card-back">
                     <div class="service-back-content">
-                        <div class="service-back-title">${escapeBookingMarkup(service.service_code.replace(/_/g, ' '))}</div>
+                        <div class="service-back-title">${escapeBookingMarkup(kwaServiceDisplayName(service))}</div>
                         <div class="service-back-text">
                             ${safeServiceDetailsMarkup(service.short_details || "Premium quality service")}
                         </div>
@@ -2511,7 +2519,7 @@ function renderServices(services) {
             
             ${service.long_details ? `
                 <button class="info-btn" 
-                 data-title="${escapeBookingMarkup(service.service_code)}"
+                 data-title="${escapeBookingMarkup(kwaServiceDisplayName(service))}"
                  data-content="${escapedLongDetails}">
                     <i class="fa-solid fa-circle-info"></i>
                  </button>
@@ -2551,7 +2559,7 @@ function renderHomeCarePreview() { const container = document.getElementById("se
 async function selectSingleService(card, checkbox) {
     if (!card || !checkbox) return;
 
-    const serviceName = checkbox.dataset.code || card.dataset.code || "this service";
+    const serviceName = checkbox.dataset.serviceName || checkbox.dataset.code || card.dataset.code || "this service";
     let requirements = [];
 
     try {
@@ -2601,6 +2609,7 @@ function handleServiceSelection(e) {
             code, 
             price,
             units: units ? parseInt(units) : null,
+            display_name: e.target.dataset.serviceName || "",
             partner_code: partnerCode
         }];
 
@@ -4205,7 +4214,7 @@ async function showBookingConfirmPopupInternal(stage) {
     }
     
     // Get service names
-    const serviceNames = selectedServices.map(s => s.code.replace(/_/g, ' ')).join(', ');
+    const serviceNames = selectedServices.map(s => s.display_name || s.code.replace(/_/g, ' ')).join(', ');
     
     // Create popup
     const popup = document.getElementById('bookingConfirmPopup');
