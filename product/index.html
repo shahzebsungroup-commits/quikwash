@@ -120,6 +120,28 @@
       ]
     }
     </script>
+
+<style id="kw10-hero-menu-r1">
+/* Keep the verified brand mark in the guest menu only. */
+.kwa-menu-guest .kwa-menu-mark {
+  width: 48px !important; height: 48px !important;
+  border-radius: 13px !important; overflow: hidden;
+  background: #000 url("assets/kwikkwash-menu-logo-r1.png") center / contain no-repeat !important;
+  box-shadow: 0 8px 24px rgba(246,200,76,.16);
+  border: 1px solid rgba(246,200,76,.22);
+}
+.kwa-menu-guest .kwa-menu-mark > * { display: none !important; }
+.kwa-account-drawer { max-width: 100%; box-sizing: border-box; overflow-x: hidden; }
+.kwa-drawer-topbar { gap: 10px; }
+.kwa-drawer-topbar > span { min-width: 0; overflow-wrap: anywhere; }
+.kwa-drawer-topbar button { flex: 0 0 auto; }
+.kwa-menu-guest, .kwa-menu-links, .kwa-menu-links a { min-width: 0; max-width: 100%; }
+.kwa-menu-guest .kwa-primary-button { max-width: 100%; white-space: normal; }
+@media (max-width: 620px) {
+  .kwa-account-drawer { width: 100%; }
+  .kwa-menu-guest { padding: 18px 12px; }
+}
+</style>
 </head>
 <body class="app-loading direct-booking" data-kwa-page="product">
     <div id="appLoader" class="app-loader" aria-live="polite">
