@@ -216,137 +216,159 @@
         return ready.scope === registration.scope ? ready : registration;
     }
 
+    // Device-level preference. Never store account IDs or subscription details here.
+    const alertPrefKey = "kw.alert-choice.v1";
+    let alertPref, busyAlerts = false, alertEpoch = 0;
+    function readAlertChoice() {
+        try { return JSON.parse(localStorage.getItem(alertPrefKey) || "null") || alertPref || {}; }
+        catch { return alertPref || {}; }
+    }
+    function rememberAlertChoice(choice) {
+        const skips = choice==="later" ? (Number(readAlertChoice().skips)||0)+1 : 0;
+        alertPref={choice,skips,until:Date.now()+(skips>1?30:7)*86400000};
+        try { localStorage.setItem(alertPrefKey,JSON.stringify(alertPref)); } catch {}
+    }
+    function alertEvent(source,step) {
+        // Optional first-party listener only. No identity, booking or endpoint in events.
+        window.dispatchEvent(new CustomEvent("kwikkwash:alert-step",{detail:{source,step}}));
+    }
+    function bookingAlertEligible(){
+        const p=readAlertChoice();
+        return !!state.user && pushSupported() && Notification.permission==="default" &&
+            !["off","declined","on"].includes(p.choice) && !(p.until>Date.now()) && !(p.skips>=3);
+    }
+    function laterAlerts() {
+        const p=readAlertChoice();
+        if(!p.choice || (p.choice==="later" && !(p.until>Date.now())))rememberAlertChoice("later");
+        alertEvent("booking","later");
+    }
+    function boundedAlert(promise) {
+        let timer;
+        return Promise.race([promise,new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(new Error("Alerts timed out")),12000);
+        })]).finally(()=>clearTimeout(timer));
+    }
     function notificationMarkup() {
-        const unavailable = !pushSupported();
+        if(!pushSupported())return "";
         return `<section class="kwa-notification-card" id="kwaNotificationCard" aria-live="polite">
-            <span class="kwa-notification-icon"><i class="fas fa-bell"></i></span>
-            <span class="kwa-notification-copy">
-                <strong>Booking alerts</strong>
-                <small id="kwaNotificationStatus">${unavailable ? "Not supported on this browser" : "Checking this device..."}</small>
-            </span>
-            <button id="kwaNotificationToggle" type="button" ${unavailable ? "disabled" : ""}>${unavailable ? "Unavailable" : "Please wait"}</button>
-            <p>Optional booking, wallet and membership alerts. Essential sign-in storage stays on; no advertising cookies are used.</p>
+          <span class="kwa-notification-icon" aria-hidden="true"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 6 2.5 6 2.5 7.5h-17C3.5 16 6 16 6 10ZM10 20q2 3 4 0M12 2v2M3 5 1.5 8M21 5l1.5 3"/></svg></span>
+          <span class="kwa-notification-copy"><strong>Notifications</strong>
+          <small id="kwaNotificationStatus">Checking this device…</small></span>
+          <button id="kwaNotificationToggle" type="button" disabled>Checking…</button>
+          <p>Optional booking, billing, wallet and membership updates. May include offers. Turn off here anytime.</p>
         </section>`;
     }
-
-    function setNotificationUi(mode, message) {
-        state.notification = { mode, message };
-        const card = document.getElementById("kwaNotificationCard");
-        const status = document.getElementById("kwaNotificationStatus");
-        const button = document.getElementById("kwaNotificationToggle");
-        if (!card || !status || !button) return state.notification;
-        card.dataset.state = mode;
-        status.textContent = message;
-        button.disabled = ["loading", "unsupported", "disabled"].includes(mode);
-        button.textContent = mode === "enabled" ? "Turn off"
-            : mode === "blocked" ? "Browser settings"
-            : mode === "loading" ? "Please wait"
-            : mode === "disabled" ? "Not available"
-            : mode === "unsupported" ? "Unavailable"
-            : "Turn on";
+    function setNotificationUi(mode,message){
+        state.notification={mode,message};
+        const card=document.getElementById("kwaNotificationCard");
+        if(card){
+            card.dataset.state=mode;
+            card.querySelector("small").textContent=message;
+            const b=card.querySelector("button");
+            b.disabled=["loading","unsupported","disabled"].includes(mode);
+            b.textContent=({enabled:"Turn off",blocked:"How to allow",loading:"Please wait",disabled:"Unavailable",
+                unsupported:"Unavailable",error:"Retry",check_error:"Check again",off:"Turn on"})[mode]||"Turn on";
+        }
         return state.notification;
     }
-
     async function inspectNotificationState() {
-        if (!pushSupported()) {
-            return setNotificationUi("unsupported", "Not supported on this browser");
-        }
-        if (Notification.permission === "denied") {
-            return setNotificationUi("blocked", "Blocked in browser settings");
-        }
-        setNotificationUi("loading", "Checking this device...");
+        if(busyAlerts)return setNotificationUi("loading","Updating this device…");
+        const id=++alertEpoch;
+        const render=(mode,msg)=>id===alertEpoch?setNotificationUi(mode,msg):state.notification;
+        if(!state.user||!pushSupported())return render("unsupported","Unavailable on this device");
+        if(Notification.permission==="denied")return render("blocked","Blocked in browser settings");
+        render("loading","Checking this device…");
         try {
-            const configResponse = await authFetch("/notifications/config");
-            const config = await configResponse.json().catch(() => ({}));
-            if (!configResponse.ok) throw new Error(apiMessage(config, "Could not check alerts"));
-            if (!config.enabled || !config.public_key) {
-                return setNotificationUi("disabled", "Alerts are temporarily unavailable");
-            }
-            const registration = await notificationRegistration();
-            const subscription = await registration.pushManager.getSubscription();
-            if (!subscription) {
-                return setNotificationUi("off", Notification.permission === "granted" ? "Off on this device" : "Get useful service updates");
-            }
-            const statusResponse = await authFetch("/notifications/push/status", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ endpoint: subscription.endpoint }),
-            });
-            const statusData = await statusResponse.json().catch(() => ({}));
-            return setNotificationUi(statusResponse.ok && statusData.enabled ? "enabled" : "off", statusResponse.ok && statusData.enabled ? "On for this device" : "Tap Turn on to reconnect");
-        } catch (error) {
-            return setNotificationUi("off", "Could not check alerts — try again");
-        }
+            const r=await authFetch("/notifications/config");
+            if(!r.ok)throw Error();
+            const config=await r.json();
+            if(!config.enabled||!config.public_key)return render("disabled","Currently unavailable");
+            if(Notification.permission!=="granted")return render("off","Follow your booking on this device");
+            const reg=await boundedAlert(notificationRegistration());
+            const sub=await boundedAlert(reg.pushManager.getSubscription());
+            if(!sub)return render("off","Off on this device");
+            const status=await boundedAlert(authFetch("/notifications/push/status",{
+                method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint})
+            }));
+            if(!status.ok)throw Error();
+            const data=await status.json();
+            if(typeof data.enabled!=="boolean")throw Error();
+            return data.enabled?render("enabled","On for this device"):render("off","Off on this device");
+        }catch{return render("check_error","Could not check this device.");}
     }
-
-    async function enableNotifications() {
-        if (!pushSupported()) return setNotificationUi("unsupported", "Not supported on this browser");
-        if (Notification.permission === "denied") return setNotificationUi("blocked", "Blocked in browser settings");
-        setNotificationUi("loading", "Updating this device...");
-        try {
-            // Keep the native permission call inside the customer's click gesture.
-            const permission = Notification.permission === "granted"
-                ? "granted"
-                : await Notification.requestPermission();
-            if (permission !== "granted") {
-                return setNotificationUi(permission === "denied" ? "blocked" : "off", permission === "denied" ? "Blocked in browser settings" : "Permission was not enabled");
+    async function enableNotifications(source="account"){
+        if(busyAlerts)return state.notification;
+        if(!state.user||!pushSupported())return setNotificationUi("unsupported","Unavailable on this device");
+        if(Notification.permission==="denied")return setNotificationUi("blocked","Blocked in browser settings");
+        const account=state.user.user_id;
+        busyAlerts=true; ++alertEpoch;
+        setNotificationUi("loading","Setting up alerts…");
+        let step="permission";
+        try{
+            // Keep requestPermission synchronous with the customer's explicit tap.
+            const answer=Notification.permission==="granted"?"granted":Notification.requestPermission();
+            alertEvent(source,"tap");
+            const permission=await answer;
+            if(permission!=="granted"){
+                const denied=permission==="denied";
+                rememberAlertChoice(denied?"declined":"later");
+                alertEvent(source,denied?"blocked":"dismissed");
+                return setNotificationUi(denied?"blocked":"off",denied?"Blocked in browser settings":"Notifications are off. You can turn them on later.");
             }
-            const configResponse = await authFetch("/notifications/config");
-            const config = await configResponse.json().catch(() => ({}));
-            if (!configResponse.ok || !config.enabled || !config.public_key) {
-                throw new Error(apiMessage(config, "Alerts are temporarily unavailable"));
-            }
-            const registration = await notificationRegistration();
-            let subscription = await registration.pushManager.getSubscription();
-            subscription = subscription || await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: vapidKeyBytes(config.public_key),
-            });
-            const saveResponse = await authFetch("/notifications/push/subscribe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(subscription.toJSON()),
-            });
-            const saved = await saveResponse.json().catch(() => ({}));
-            if (!saveResponse.ok) throw new Error(apiMessage(saved, "Could not enable alerts"));
-            const result = setNotificationUi("enabled", "On for this device");
-            if (typeof window.showToast === "function") window.showToast("Kwikkwash alerts enabled");
-            return result;
-        } catch (error) {
-            return setNotificationUi("off", error.message || "Could not update alerts");
-        }
+            alertEvent(source,"granted");
+            step="configuration";
+            const r=await authFetch("/notifications/config");
+            const cfg=await r.json();
+            if(!r.ok||!cfg.enabled||!cfg.public_key)throw Error();
+            step="subscription";
+            const reg=await boundedAlert(notificationRegistration());
+            const sub=await boundedAlert(reg.pushManager.getSubscription())||await boundedAlert(reg.pushManager.subscribe({
+                userVisibleOnly:true,applicationServerKey:vapidKeyBytes(cfg.public_key)
+            }));
+            step="save";
+            if(!state.user||state.user.user_id!==account)throw Error();
+            const response=await boundedAlert(authFetch("/notifications/push/subscribe",{
+                method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sub.toJSON())
+            }));
+            if(!response.ok||(await response.json()).enabled!==true)throw Error();
+            rememberAlertChoice("on");
+            alertEvent(source,"saved");
+            return setNotificationUi("enabled","On for this device");
+        }catch{
+            alertEvent(source,step+"_failed");
+            if(Notification.permission==="denied")return setNotificationUi("blocked","Blocked in browser settings");
+            return setNotificationUi("error","Couldn’t confirm alerts. Check your connection and retry.");
+        }finally{busyAlerts=false;}
     }
-
-    async function disableNotifications() {
-        if (!pushSupported()) return setNotificationUi("unsupported", "Not supported on this browser");
-        setNotificationUi("loading", "Turning off alerts...");
-        try {
-            const registration = await notificationRegistration();
-            const subscription = await registration.pushManager.getSubscription();
-            if (subscription) {
-                const response = await authFetch("/notifications/push/unsubscribe", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ endpoint: subscription.endpoint }),
-                });
-                if (!response.ok) throw new Error("Could not turn off alerts");
-                await subscription.unsubscribe();
+    async function disableNotifications(){
+        if(busyAlerts||!state.user||!pushSupported())return state.notification;
+        ++alertEpoch;busyAlerts=true;
+        setNotificationUi("loading","Turning off alerts…");
+        try{
+            const reg=await boundedAlert(notificationRegistration());
+            const sub=await boundedAlert(reg.pushManager.getSubscription());
+            if(sub){
+                const r=await boundedAlert(authFetch("/notifications/push/unsubscribe",{
+                    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:sub.endpoint})
+                }));
+                if(!r.ok||(await r.json()).enabled!==false)throw Error();
+                await boundedAlert(sub.unsubscribe()).catch(()=>null);
             }
-            return setNotificationUi("off", "Off on this device");
-        } catch (error) {
-            return setNotificationUi("enabled", error.message || "Could not update alerts");
-        }
+            rememberAlertChoice("off");
+            alertEvent("account","turned_off");
+            return setNotificationUi("off","Off on this device");
+        }catch{return setNotificationUi("check_error","Couldn’t confirm the change.");}
+        finally{busyAlerts=false;}
     }
-
-    async function toggleNotifications() {
-        if (!pushSupported()) return;
-        let current = state.notification;
-        if (!current || current.mode === "unknown") current = await inspectNotificationState();
-        if (current.mode === "blocked") {
-            if (typeof window.showToast === "function") window.showToast("Allow notifications for kwikkwash.com in your browser settings");
-            return current;
+    function toggleNotifications(){
+        const mode=state.notification.mode;
+        if(mode==="blocked" && pushSupported() && Notification.permission==="denied"){
+            const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+            return setNotificationUi("blocked",ios?"Open Settings → Notifications → Kwikkwash. Then return here.":"Open your browser’s site settings for kwikkwash.com → Notifications. Change permission, then return here.");
         }
-        return current.mode === "enabled" ? disableNotifications() : enableNotifications();
+        if(mode==="enabled")return disableNotifications();
+        if(["off","error"].includes(mode))return enableNotifications("account");
+        return inspectNotificationState();
     }
 
     async function loadMe() {
@@ -415,7 +437,7 @@
             if (event.target.id === "kwaModal") closeModal();
         });
         document.addEventListener("keydown", event => {
-            if (event.key !== "Escape") return;
+            if (event.key !== "Escape" || document.querySelector("dialog.kw-receipt[open]")) return;
             if (document.getElementById("kwaCropper")?.classList.contains("is-open")) document.getElementById("kwaCropCancelTop")?.click();
             else if (document.getElementById("kwaModal")?.classList.contains("is-open")) closeModal();
             else closeDrawer(true);
@@ -1715,6 +1737,7 @@
                 <button id="kwaEditProfile" class="kwa-profile-edit" type="button" aria-label="Edit profile"><i class="fas fa-pen"></i></button>`}
             </section>
             ${profileGoldCard ? `<section id="kwaProfileGoldCard" class="kwa-profile-membership" aria-label="Your Gold membership" hidden>${profileGoldCard}</section>` : ""}
+            ${notificationMarkup()}
             ${walletMarkup(walletData)}
             ${referralMarkup(walletData.referral)}
             <section class="kwa-account-section">
@@ -1732,7 +1755,6 @@
                     </div>
                 ` : ""}
             </section>
-            ${notificationMarkup()}
             ${Array.isArray(offers) && offers.length ? `<section class="kwa-account-section kwa-offers-section">
                 <h3>Exclusive offers <span>${offers.length}</span></h3>
                 ${offerCardsMarkup(offers)}
@@ -2241,6 +2263,7 @@
             localStorage.removeItem(REFERRAL_CODE_KEY);
             state.referralClaimCode = "";
         },
+        alertEvent, bookingAlertEligible, laterAlerts,
         getNotificationStatus: inspectNotificationState,
         enableNotifications,
         disableNotifications,

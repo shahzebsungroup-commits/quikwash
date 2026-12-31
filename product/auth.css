@@ -1308,3 +1308,62 @@ body.kwa-drawer-open { overflow: hidden; }
     #kwaModal.is-otp-auth .kwa-secondary-actions button { min-height: 44px; }
 }
 /* KW06_OTP_RESPONSIVE_END */
+
+/* Kwikkwash receipt and optional device updates */
+dialog.kw-receipt {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(410px,calc(100vw - 24px));
+  max-width:none; max-height:calc(100vh - 26px); max-height:calc(100dvh - 26px - env(safe-area-inset-bottom));
+  padding:0; border:1px solid #514733; border-radius:22px; color:#f8f7f3; background:#181819;
+  box-shadow:0 24px 72px #0009; text-align:left; overflow:auto; overscroll-behavior:contain;
+  font:400 14px/1.4 Inter,system-ui,sans-serif; z-index:11000; color-scheme:dark;
+}
+.kw-receipt::backdrop {background:rgba(5,5,6,.79)}
+.kw-receipt * {box-sizing:border-box;}
+.kw-receipt :is(h3,h4,p,button,small) {margin:0;letter-spacing:normal;text-transform:none;line-height:1.35;}
+.kw-receipt button, #kwaNotificationCard>button {font:600 14px/1.25 Inter,system-ui,sans-serif;cursor:pointer;min-height:44px;box-shadow:none;}
+.kw-receipt button {display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:none;color:#f1eee8;padding:6px;border-radius:11px;}
+.kw-receipt button:focus-visible,#kwaNotificationCard>button:focus-visible {outline:2px solid #ffe49a;outline-offset:2px}
+.kw-receipt button:disabled {opacity:.7;cursor:wait}
+.kw-proof {padding:18px 18px 12px;background:#181819}
+.kw-proof header {display:flex;align-items:center;gap:11px;margin-bottom:15px;position:static;padding:0;background:none;border:0;box-shadow:none;}
+.kw-check {display:grid;place-items:center;flex:none;width:40px;height:40px;background:#213d2e;color:#8ce9af;border:1px solid #37674b;border-radius:50%}
+.kw-proof header small {display:block;font-size:10px;font-weight:800;color:#f6c84c;letter-spacing:1.6px;margin-bottom:2px}
+.kw-proof h3 {font-size:clamp(16px,5vw,20px);font-weight:700;color:#fff;outline:none;}
+.kw-receipt .kw-exit {margin:-6px -10px -6px auto;flex:none;color:#ccc8bf;font-size:26px;width:44px;font-weight:400}
+.kw-ticket {background:#232325;border:1px solid #373739;border-radius:14px;padding:11px 13px;}
+.kw-ticket>div {display:flex;justify-content:space-between;gap:6px 12px;align-items:baseline;flex-wrap:wrap;font-size:13px;color:#c6c5c6}
+.kw-ticket>div+div {margin-top:8px}
+.kw-ticket b {color:#fbfaf7;font-size:13px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.kw-ticket .kw-pay {border-top:1px dashed #525150;padding-top:8px;color:#f0eee9}
+.kw-ticket .kw-pay b {font-size:17px;color:#ffda70;}
+.kw-proof>p,.kw-ask small {display:block;color:#bab8b4;font-size:12px;text-align:left;margin-top:9px}
+.kw-ask[hidden]{display:none!important}
+.kw-ask {margin:0 17px 6px;padding:15px;background:linear-gradient(125deg,#322b19,#201f1c);border:1px solid #63512b;border-radius:15px}
+.kw-benefit {display:flex;align-items:flex-start;gap:10px}
+.kw-benefit>span {color:#f7ce63;display:flex;margin-top:1px}
+.kw-ask h4 {font-size:16px;font-weight:700;color:#fff5d9}
+.kw-ask p {font-size:13px;color:#e3dfd6;margin-top:4px;text-align:left}
+.kw-receipt .kw-optin {width:100%;background:#f6c84c;color:#211a09;font-weight:750;margin-top:13px;min-height:46px}
+.kw-ask small {color:#d1cbbc}
+.kw-ask.kw-on {background:#182b20;border-color:#30563e}
+.kw-ask.kw-on h4 {color:#95eaba}
+.kw-receipt footer {position:static;background:#181819;display:grid;grid-template-columns:1.25fr 1fr;gap:8px;padding:5px 17px 13px;border:none;}
+.kw-receipt footer button {font-size:13px;border:1px solid #414143;background:#222224}
+.kw-receipt footer button:hover {background:#343435}
+.kw-receipt .kw-optin:hover {background:#ffda70}
+#kwaNotificationCard {grid-template-columns:34px minmax(0,1fr) auto;gap:9px;margin:12px 0;padding:12px;align-items:center;}
+#kwaNotificationCard strong {font-size:14px;}
+#kwaNotificationCard .kwa-notification-copy small,#kwaNotificationCard>p {white-space:normal;font-size:12px;line-height:1.45;color:#c6c1b5;overflow:visible;}
+#kwaNotificationCard>p {grid-column:1/-1;margin:0}
+#kwaNotificationCard>button {padding:8px 12px;font-size:13px;max-width:104px;white-space:normal;}
+@media(max-width:370px),(max-height:660px){
+ .kw-proof{padding:12px 13px 10px}.kw-proof header{margin-bottom:10px;gap:8px}.kw-check{width:33px;height:33px}
+ .kw-ticket{padding:9px 10px}.kw-ticket>div,.kw-ticket b{font-size:12px;gap:3px 6px}.kw-ticket>div+div{margin-top:5px}
+ .kw-ask{padding:11px;margin:0 12px 4px}.kw-ask h4{font-size:15px}.kw-receipt .kw-optin{margin-top:10px}
+ .kw-receipt footer{padding:5px 12px 10px}.kw-proof>p,.kw-ask small{margin-top:6px}
+}
+@media(max-width:380px){#kwaNotificationCard {grid-template-columns:minmax(0,1fr) auto}#kwaNotificationCard .kwa-notification-icon{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .kw-receipt[open] .kw-benefit svg {animation:kwBellHello .68s ease-out 1;transform-origin:50% 10%}
+ @keyframes kwBellHello{0%,100%{transform:rotate(0)}30%{transform:rotate(13deg)}65%{transform:rotate(-9deg)}}
+}

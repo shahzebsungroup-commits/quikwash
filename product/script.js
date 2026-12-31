@@ -556,7 +556,7 @@ function capturePopup() {
     const popup = document.getElementById("successPopup");
     if (!popup) return;
 
-    loadBookingCaptureLibrary().then(render => render(popup, {
+    loadBookingCaptureLibrary().then(render => render(popup.querySelector(".kw-proof") || popup, {
         scale: 3,
         useCORS: true,
         backgroundColor: "#141414",
@@ -4318,7 +4318,7 @@ async function downloadPopup() {
     if (!popup) return;
 
     try {
-        const canvas = await loadBookingCaptureLibrary().then(render => render(popup, {
+        const canvas = await loadBookingCaptureLibrary().then(render => render(popup.querySelector(".kw-proof") || popup, {
             scale: 2,
             backgroundColor: '#141414'
         }));
@@ -4519,90 +4519,94 @@ function showSuccessPopup(bookingId, isOtherCity, pricing = null) {
             </button>
         `;
     } else {
-        // Regular booking confirmation with capture button
-        popup.innerHTML = `
-            <div style="font-size: 60px; color: #28a745; margin-bottom: 1rem;">
-                <i class="fas fa-check-circle"></i>
-            </div>
-
-            <h3 style="color: #F6C84C; margin-bottom: 1rem;">Booking Confirmed</h3>
-
-            <div style="background:#2a2a2a;padding:1rem;border-radius:10px;margin:1rem 0;border-left:4px solid #F6C84C;">
-                <p><strong>Booking ID:</strong> ${escapeBookingMarkup(bookingId)}</p>
-                <p><strong>Arrival Window:</strong> ${escapeBookingMarkup(slotText)}</p>
-                <p style="font-size:13px;color:#aaa;">
-                    Our team will arrive anytime within this window. Actual service time depends on the scope of work.
-                </p>
-                <p style="margin-top:8px;"><strong>Payable Amount:</strong> &#8377;${total}</p>
-                ${pricing?.wallet_coins_used > 0 ? `<p style="margin-top:6px;color:#8cffb0;"><strong>${Number(pricing.wallet_coins_used).toFixed(2)} Kwikk Coins used</strong></p>` : ""}
-            </div>
-
-            <section id="bookingNotificationPrompt" class="booking-notification-prompt" aria-live="polite">
-                <span class="booking-notification-icon"><i class="fas fa-bell"></i></span>
-                <span class="booking-notification-copy">
-                    <strong>Get live booking updates</strong>
-                    <small>Checking notification status on this device...</small>
-                </span>
-            </section>
-
-            <div style="display: flex; gap: 10px; justify-content: center;">
-                <button onclick="capturePopup()" class="popup-btn">
-                    Capture
-                </button>
-                <button onclick="closeSuccessPopup()" class="popup-btn">
-                    OK
-                </button>
-            </div>
-        `;
+        return kwBookingReceipt(bookingId,slotText,total,pricing);
     }
-    
     document.body.appendChild(popup);
-    if (!isOtherCity) hydrateBookingNotificationPrompt();
 }
 
-async function hydrateBookingNotificationPrompt() {
-    const box = document.getElementById("bookingNotificationPrompt");
-    const notifications = window.KwikkwashAuth;
-    if (!box || !notifications?.getNotificationStatus) return;
-
-    const render = status => {
-        if (!box.isConnected) return;
-        const mode = status?.mode || "off";
-        if (["unsupported", "disabled"].includes(mode)) {
-            box.hidden = true;
-            return;
-        }
-        box.hidden = false;
-        box.classList.toggle("is-on", mode === "enabled");
-        box.classList.toggle("is-blocked", mode === "blocked");
-        if (mode === "enabled") {
-            box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-check"></i></span><span class="booking-notification-copy"><strong>Live updates are on</strong><small>This device will receive booking, wallet and membership updates.</small></span>`;
-            return;
-        }
-        if (mode === "blocked") {
-            box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-bell-slash"></i></span><span class="booking-notification-copy"><strong>Notifications are blocked</strong><small>Allow notifications for kwikkwash.com from your browser settings.</small></span>`;
-            return;
-        }
-        box.innerHTML = `<span class="booking-notification-icon"><i class="fas fa-bell"></i></span><span class="booking-notification-copy"><strong>Know when your booking moves</strong><small>Get booking confirmation, service, billing, wallet and membership updates on this device.</small></span><button id="enableBookingNotifications" type="button">Notify me</button>`;
-        document.getElementById("enableBookingNotifications")?.addEventListener("click", async event => {
-            const button = event.currentTarget;
-            button.disabled = true;
-            button.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Enabling`;
-            const result = await notifications.enableNotifications();
-            render(result);
-        }, { once: true });
+function kwBookingReceipt(bookingId,slotText,total,pricing){
+    const auth=window.KwikkwashAuth;
+    const card=document.createElement("dialog");
+    card.className="kw-receipt";
+    card.id="successPopup";
+    card.setAttribute("aria-labelledby","kwReceiptTitle");
+    const used=Number(pricing?.wallet_coins_used||0);
+    card.innerHTML=`
+      <div class="kw-proof">
+        <header><span class="kw-check" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12l5 5L20 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div><small>KWIKKWASH</small><h3 id="kwReceiptTitle" tabindex="-1">Booking confirmed</h3></div>
+        <button type="button" class="kw-exit" aria-label="Close confirmation" data-html2canvas-ignore>&times;</button></header>
+        <div class="kw-ticket">
+          <div><span>Booking ID</span><b>${escapeBookingMarkup(bookingId)}</b></div>
+          <div><span>Arrival window</span><b>${escapeBookingMarkup(slotText)}</b></div>
+          ${used>0?`<div><span>Kwikk Coins used</span><b>${used.toFixed(2)}</b></div>`:""}
+          <div class="kw-pay"><span>Payable amount</span><b>₹${escapeBookingMarkup(total)}</b></div>
+        </div>
+        <p>The team can arrive anytime in this window. Service duration may vary.</p>
+      </div>
+      <section class="kw-ask" aria-live="polite" hidden></section>
+      <footer data-html2canvas-ignore>
+        <button type="button" class="kw-save"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save receipt</button>
+        <button type="button" class="kw-done">Done</button>
+      </footer>`;
+    const ask=card.querySelector(".kw-ask"),done=card.querySelector(".kw-done");
+    let offered=false;
+    const exit=()=>{
+        if(offered)auth.laterAlerts();
+        offered=false;
+        closeSuccessPopup();
     };
-
-    try {
-        render(await notifications.getNotificationStatus());
-    } catch (error) {
-        box.hidden = true;
+    card.querySelector(".kw-exit").onclick=exit;
+    done.onclick=exit;
+    card.querySelector(".kw-save").onclick=capturePopup;
+    card.addEventListener("cancel",e=>{e.preventDefault();exit();});
+    document.body.appendChild(card);
+    if(typeof card.showModal==="function")card.showModal();
+    else card.setAttribute("open","");
+    card.querySelector("h3").focus({preventScroll:true});
+    if(!auth?.bookingAlertEligible?.())return;
+    const bell=`<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 6 2.5 6 2.5 7.5h-17C3.5 16 6 16 6 10ZM10 20q2 3 4 0M12 2v2M3 5 1.5 8M21 5l1.5 3"/></svg>`;
+    function offer(retry=false){
+        if(!card.isConnected)return;
+        offered=!retry;
+        ask.hidden=false;
+        done.textContent=retry?"Done":"Not now";
+        ask.innerHTML=`<div class="kw-benefit"><span>${bell}</span><div><h4>${retry?"Alerts not confirmed":"Get booking updates"}</h4>
+          <p>${retry?"Your booking is safe. Check your connection or try later in Account.":"See service and billing updates without reopening Kwikkwash."}</p></div></div>
+          <button type="button" class="kw-optin">${retry?"Retry notifications":"Turn on notifications"}</button>
+          <small>May also include wallet updates, membership news and offers. Turn off anytime in Account.</small>`;
+        const enable=ask.querySelector("button");
+        enable.onclick=async()=>{
+            if(enable.disabled)return;
+            offered=false;
+            enable.disabled=true;enable.textContent="Setting up…";done.textContent="Done";
+            const result=await auth.enableNotifications("booking");
+            if(!card.isConnected)return;
+            if(result.mode==="error"){offer(true);return;}
+            const on=result.mode==="enabled";
+            ask.classList.toggle("kw-on",on);
+            ask.innerHTML=on?"<h4>Notifications are on</h4><p>Manage them anytime in Account.</p>":
+                result.mode==="blocked"?"<h4>Booking saved</h4><p>Notifications are blocked. Find help in Account.</p>":
+                "<h4>Notifications are off</h4><p>You can turn them on later in Account.</p>";
+            if(document.activeElement===document.body||document.activeElement===card)done.focus({preventScroll:true});
+        };
     }
+    // Never delay the receipt, or insert a button under a customer's moving finger.
+    let interacted=false;
+    for(const event of ["pointerdown","keydown","touchstart","wheel"])card.addEventListener(event,()=>{interacted=true;},{once:true,passive:true});
+    const started=performance.now();
+    auth.getNotificationStatus().then(result=>{
+        if(!card.isConnected||interacted||document.hidden||performance.now()-started>1800||
+            result.mode!=="off"||!auth.bookingAlertEligible())return;
+        offer();
+        auth.alertEvent("booking","shown");
+    }).catch(()=>{});
 }
 
 function closeSuccessPopup() {
     const popup = document.getElementById("successPopup");
     if (!popup) return;
+    if(popup.open && typeof popup.close==="function")popup.close();
     popup.remove();
     clearSelectedServices();
     clearTransientBookingUi();
