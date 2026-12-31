@@ -916,7 +916,8 @@
                     </div>
                 </div>
                 <form id="kwaOtpForm" class="kwa-form kwa-otp-form">
-                <input id="kwaOtp" class="kwa-otp-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit one-time password" required>
+                <div id="kwaOtpDestination">OTP sent to <strong dir="ltr">+91 ${escapeHtml(challenge.identifier.slice(0,5))} ${escapeHtml(challenge.identifier.slice(5))}</strong></div>
+                <input id="kwaOtp" aria-describedby="kwaOtpDestination" class="kwa-otp-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit one-time password" required>
                 <p id="kwaInlineMessage" class="kwa-inline-message" role="alert" aria-live="polite"></p>
                 <div class="kwa-secondary-actions">
                     <button id="kwaChangeContact" type="button">Change number</button>
